@@ -17,10 +17,11 @@ class SearchCompleter: NSObject, MKLocalSearchCompleterDelegate {
 
     @ObservationIgnored private let completer = MKLocalSearchCompleter()
 
-    override init() {
+    /// The Add tab asks for places only, since its Search Nearby row covers Apple's searches
+    init(resultTypes: MKLocalSearchCompleter.ResultType = [.pointOfInterest, .query]) {
         super.init()
         completer.delegate = self
-        completer.resultTypes = [.pointOfInterest, .query]
+        completer.resultTypes = resultTypes
         completer.pointOfInterestFilter = PlaceCategory.mapFilter
     }
 

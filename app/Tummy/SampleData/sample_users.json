@@ -11,7 +11,12 @@
     { "name": "Sam Okafor", "handle": "samokafor", "memberSince": "2025-09-05T00:00:00Z" },
     { "name": "Nora Patel", "handle": "norap", "memberSince": "2025-05-18T00:00:00Z", "private": true },
     { "name": "Theo Kim", "handle": "theokim", "memberSince": "2026-02-02T00:00:00Z" },
-    { "name": "Ava Rossi", "handle": "avarossi", "memberSince": "2026-08-27T00:00:00Z" }
+    { "name": "Ava Rossi", "handle": "avarossi", "memberSince": "2026-08-27T00:00:00Z" },
+    { "name": "Mia Torres", "handle": "miatorres", "memberSince": "2026-04-11T00:00:00Z" },
+    { "name": "Ben Carter", "handle": "bencarter", "memberSince": "2025-10-02T00:00:00Z" },
+    { "name": "Grace Liu", "handle": "graceliu", "memberSince": "2025-12-19T00:00:00Z" },
+    { "name": "Lena Fischer", "handle": "lenaf", "memberSince": "2026-01-25T00:00:00Z" },
+    { "name": "Omar Haddad", "handle": "omarh", "memberSince": "2026-06-08T00:00:00Z" }
   ],
   "follows": [
     { "follower": "arvonit", "followee": "mayaeats", "daysAgo": 300 },
@@ -31,6 +36,14 @@
     { "follower": "leom", "followee": "jbrooks", "daysAgo": 80 },
     { "follower": "sofiaa", "followee": "mayaeats", "daysAgo": 70 },
     { "follower": "norap", "followee": "mayaeats", "daysAgo": 40 },
-    { "follower": "mayaeats", "followee": "norap", "daysAgo": 40 }
+    { "follower": "mayaeats", "followee": "norap", "daysAgo": 40 },
+    { "follower": "miatorres", "followee": "arvonit", "daysAgo": 20 },
+    { "follower": "mayaeats", "followee": "bencarter", "daysAgo": 90 },
+    { "follower": "jbrooks", "followee": "bencarter", "daysAgo": 85 },
+    { "follower": "sofiaa", "followee": "bencarter", "daysAgo": 60 },
+    { "follower": "mayaeats", "followee": "graceliu", "daysAgo": 50 },
+    { "follower": "sofiaa", "followee": "graceliu", "daysAgo": 45 },
+    { "follower": "priyar", "followee": "lenaf", "daysAgo": 30 },
+    { "follower": "samokafor", "followee": "omarh", "daysAgo": 25 }
   ]
 }

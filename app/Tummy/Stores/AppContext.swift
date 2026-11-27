@@ -14,6 +14,9 @@ struct AppContext {
     var bookmarkStore: BookmarkStore = SampleBookmarkStore()
     var placeStore: PlaceStore = MapKitPlaceStore()
     var authStore: AuthStore = SampleAuthStore()
+    var recentSearchStore: RecentSearchStore = UserDefaultsRecentSearchStore(
+        userID: SampleData.users.currentUser.id
+    )
     var locationManager = CLLocationManager()
 
     var currentUserID: User.ID { userStore.currentUserID }

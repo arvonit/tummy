@@ -89,20 +89,7 @@ struct SearchSheetView: View {
     }
 
     private var matchingRankedPlaces: [PlaceSummary] {
-        guard !trimmedQuery.isEmpty else { return [] }
-        let me = context.currentUserID
-        let people = context.followingIDs.filter(context.canSee).union([me])
-        var seen: Set<Place.ID> = []
-        return context.rankingStore.rankings
-            .filter {
-                people.contains($0.userID)
-                    && $0.restaurant.name.localizedStandardContains(trimmedQuery)
-            }
-            // Your own rankings first, so each place shows once with your score if you've been
-            .sorted { $0.userID == me && $1.userID != me }
-            .filter { seen.insert($0.restaurant.mapItemID).inserted }
-            .prefix(5)
-            .map { context.summary(for: $0) }
+        context.rankedMatches(for: trimmedQuery)
     }
 
     @ViewBuilder
@@ -125,13 +112,7 @@ struct SearchSheetView: View {
     }
 
     private var matchingPeople: [User] {
-        let text = trimmedQuery.trimmingPrefix("@")
-        guard !text.isEmpty else { return [] }
-        return context.userStore.users.filter {
-            $0.id != context.currentUserID
-                && ($0.name.localizedStandardContains(text)
-                    || $0.handle.localizedStandardContains(text))
-        }
+        context.matchingPeople(for: trimmedQuery)
     }
 
     @ViewBuilder

@@ -69,6 +69,15 @@ redraw when the data changes. The other stores:
 - `BookmarkStore`: everyone's Want to Try bookmarks.
 - `AuthStore`: sign out and delete account. The sample version rebuilds the app on fresh sample
   data; Supabase Auth replaces it.
+- `RecentSearchStore`: recent place searches, recent people, and hidden suggestions. It stays on
+  the device (`UserDefaultsRecentSearchStore`, keyed by user) and is never synced. Signing out
+  clears it.
+
+The tab bar uses the `UITab` API. The + is a `UISearchTab`, so selecting it turns the bar into the
+system search field that `AddViewController`'s `UISearchController` provides. `AddSearchModel`
+holds the Add tab's shared state. Its Places map is a UIKit `MKMapView` with reusable
+`PlacePinAnnotationView`s that cluster into count bubbles; the old SwiftUI `SearchMapView` stays
+in the project for comparison, reachable from a debug-only Settings row.
 
 `SceneDelegate` creates one `AppContext` (the stores plus a location manager) and
 `TabBarController` passes it to every tab, so a change in one tab shows in the others.

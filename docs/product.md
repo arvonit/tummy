@@ -42,14 +42,15 @@ duplicate ranking.
 
 ## Navigation
 
-A `UITabBarController` with four tabs, shown as icons only (their names stay as VoiceOver labels):
+A `UITabBarController` with three tabs plus a round + set apart at the trailing end. Tabs show
+icons only (their names stay as VoiceOver labels), and Profile shows your avatar:
 
 | Tab | Contents |
 | --- | --- |
 | **Home** | The Feed: recent rankings, visits, and bookmarks from people you follow, newest first, with "Tummy" centered in the bar. Your own items read "You ranked…". A bell opens the activity inbox |
 | **My Lists** | Been (your ranked places with scores) and Want to Try (your bookmarks). Scrolling chips filter by category (All merges every list, sorted by score) |
-| **Search** | Full-screen map with a search bar pinned to the bottom (Apple Maps style). Zoom and tap pins to open, rate, or bookmark places. The bar opens a sheet that searches your and friends' places, people, and Apple Maps as you type |
 | **Profile** | Your stats, score distribution, followers, Been and Want to Try, and a gear for Settings |
+| **+ (Add)** | An iOS 26 search tab: tapping it turns the tab bar into the system search field. A Places / People switch floats at the top. **Places** is a full-screen map with clustered pins and a panel above the field: category chips, Recents, and Suggested Places, then "Search Nearby", ranked matches, and Apple places as you type. Picking a result or pin shows a card for opening, ranking, or bookmarking it. **People** shows Suggested for You cards and Recent people, then matching people as you type |
 
 **Rating** is a modal flow, not a tab. It starts from a restaurant (map pin, search result, or
 detail page) or from a Feed item. A `+` button in Feed and My Lists, which needs a place picker,

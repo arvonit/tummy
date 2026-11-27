@@ -183,17 +183,23 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
             showLists(of: user, mode: mode, context: context)
             return
         }
-        // Tab 1 is My Lists
-        let lists = (tabBarController?.viewControllers?[1] as? UINavigationController)?
-            .viewControllers.first as? ListsViewController
-        lists?.filter.mode = mode
-        tabBarController?.selectedIndex = 1
+        (tabBarController as? TabBarController)?.showMyLists(mode)
     }
 
     func showSettings() {
-        let settings = UIHostingController(rootView: SettingsView(context: context))
+        let settings = UIHostingController(rootView: SettingsView(
+            context: context,
+            onShowOldSearchMap: { [weak self] in self?.showOldSearchMap() }
+        ))
         settings.navigationItem.largeTitleDisplayMode = .never
         navigationController?.pushViewController(settings, animated: true)
+    }
+
+    /// The SwiftUI map the Add tab replaced, kept to compare with the UIKit one. It's a sheet
+    /// with its own navigation, since it hides the bar. Swipe down to close it.
+    func showOldSearchMap() {
+        let oldMap = UINavigationController(rootViewController: SearchViewController(context: context))
+        present(oldMap, animated: true)
     }
 
     func applySnapshot(_ items: [FeedItem], showsStats: Bool) {

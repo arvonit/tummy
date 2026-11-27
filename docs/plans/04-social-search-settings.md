@@ -70,6 +70,8 @@ which keeps the decision matrix (CLAUDE.md convention). Work happens on a new br
 | 31 | Your own Feed items | Your name; "You" | "You ranked…", like Beli | Reads naturally | Review |
 | 32 | Location turned off | Nothing; an alert; a map button | The map stays on lower Manhattan, and a "Location Off" button replaces the location control and opens Settings. Turning it on later centers on you once | Apps can't ask again after a no | Review |
 | 33 | Large text on counts and scores | Wrap; shrink | Labels stay on one line and shrink, and the count row is top-aligned | "Followers" broke mid-word at accessibility sizes | Build |
+| 34 | Unread dots in the inbox | Indent every row; indent only unread rows; no indent once all are read | While anything is unread, every row keeps a 16-point space for the dot so avatars line up. When nothing is unread, no row is indented | Avatars stay aligned, and a fully read list sits flush | Review |
+| 35 | Selecting a searched place | Set the selection right away; on the next run-loop turn | Select it on the next run-loop turn, after its pin is drawn | The map drops a selection whose pin isn't drawn yet, so the card didn't show | Build |
 
 ## How the code should be written
 

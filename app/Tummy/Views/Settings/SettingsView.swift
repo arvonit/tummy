@@ -10,6 +10,8 @@ import SwiftUI
 /// Your account and app details, opened from the gear on your Profile
 struct SettingsView: View {
     let context: AppContext
+    /// Debug builds only: opens the old SwiftUI map, to compare it with the UIKit one
+    var onShowOldSearchMap: (() -> Void)?
 
     @State private var isEditingProfile = false
     @State private var isConfirmingSignOut = false
@@ -32,6 +34,14 @@ struct SettingsView: View {
                 LabeledContent("Version", value: version)
             }
 
+            #if DEBUG
+            if let onShowOldSearchMap {
+                Section("Developer") {
+                    Button("Old Search Map", action: onShowOldSearchMap)
+                }
+            }
+            #endif
+
             Section {
                 Button("Sign Out") { isConfirmingSignOut = true }
                     .confirmationDialog(
@@ -40,7 +50,7 @@ struct SettingsView: View {
                         titleVisibility: .visible
                     ) {
                         Button("Sign Out", role: .destructive) {
-                            Task { try? await context.authStore.signOut() }
+                            Task { try? await context.signOut() }
                         }
                     }
             }
@@ -91,7 +101,7 @@ struct DeleteAccountView: View {
                     Button("Delete Account", role: .destructive) {
                         Task {
                             onClose()
-                            try? await context.authStore.deleteAccount()
+                            try? await context.deleteAccount()
                         }
                     }
                     .disabled(!isConfirmed)

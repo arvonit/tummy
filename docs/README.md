@@ -29,10 +29,13 @@ debugged in isolation before any backend exists.
    accounts, the activity inbox, live search for places and people, the rest of the Place screen
    (all scores, visit history, and friends), Want to Try bookmarks, editing and deleting visits,
    and Settings. Still on sample data.
-5. Supabase backend (auth, Postgres, storage) replaces the sample repositories
-6. App Store readiness: reporting posts and blocking users, the app icon, launch screen, and
+5. **Add tab** — [plans/05-add-tab.md](plans/05-add-tab.md). The Search tab becomes a + set
+   apart in the tab bar, with a Places / People switch, the iOS 26 system search field, a UIKit
+   map with clustered pins, recents, and suggestions.
+6. Supabase backend (auth, Postgres, storage) replaces the sample repositories
+7. App Store readiness: reporting posts and blocking users, the app icon, launch screen, and
    privacy manifest
-7. Import from Beli: rankings from a CSV or JSON file (see
+8. Import from Beli: rankings from a CSV or JSON file (see
    [product.md](product.md#importing-from-beli))
 
-Steps 1–7 make the MVP, which ships to friends through TestFlight.
+Steps 1–8 make the MVP, which ships to friends through TestFlight.

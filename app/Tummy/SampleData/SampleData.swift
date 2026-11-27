@@ -108,7 +108,8 @@ enum SampleData {
         let file = decode(UsersFile.self, from: "sample_users")
         let users = file.users.map {
             User(
-                id: UUID(),
+                // The same ID every launch, so recents saved on the device still match
+                id: UUID(stableFrom: $0.handle),
                 name: $0.name,
                 handle: $0.handle,
                 memberSince: $0.memberSince,

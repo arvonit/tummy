@@ -33,6 +33,17 @@ nonisolated enum PlaceCategory: String, CaseIterable, Decodable {
         ])
     }
 
+    /// The Apple Maps categories that become this one. Dessert has none.
+    var mapCategories: [MKPointOfInterestCategory] {
+        switch self {
+        case .restaurant: [.restaurant]
+        case .bar: [.nightlife, .brewery, .winery, .distillery]
+        case .bakery: [.bakery]
+        case .cafe: [.cafe]
+        case .dessert: []
+        }
+    }
+
     var title: String {
         switch self {
         case .restaurant: "Restaurants"

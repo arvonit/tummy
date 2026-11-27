@@ -15,8 +15,8 @@ bottom, and mark any that are later reversed instead of deleting them.
 | 7 | Comparison uses binary insertion with forced choice and no tie button. **Updated by plan 03:** a Skip button stops and inserts at the current comparison | Matches Beli's behavior. Skip is a way out when two places feel equal |
 | 8 | Apple MapKit for place search and data | Free, no API key, native. Our own UUIDs plus Apple's place ID for de-duplication |
 | 9 | Public by default, with an optional private account that requires approved follows | Beli-like discovery while still allowing privacy |
-| 10 | Four tabs (Feed, My Lists, Search, Profile) plus a modal rate flow. **Updated by plan 04:** the Feed tab is now Home, and tabs show icons only | Rating is an action, not a destination |
-| 11 | Search tab is a full-screen map with a bottom-pinned search bar and a results sheet | Lets people explore by map and rate straight from a pin |
+| 10 | Four tabs (Feed, My Lists, Search, Profile) plus a modal rate flow. **Updated by plan 04:** the Feed tab is now Home, and tabs show icons only. **Updated by plan 05:** Search is replaced by a + Add tab (decision 27) | Rating is an action, not a destination |
+| 11 | Search tab is a full-screen map with a bottom-pinned search bar and a results sheet. **Replaced by plan 05:** the Add tab uses the system search field and a panel above it | Lets people explore by map and rate straight from a pin |
 | 12 | Backend v1 is Supabase direct with RLS; the long term is our own API in `services/` | Quickest way to share with friends. Store protocols make the switch cheap |
 | 13 | No Realm | MongoDB deprecated Atlas Device Sync in 2024, and the SDK is only community-maintained |
 | 14 | Offline caching is deferred (GRDB is the leading candidate) | Not needed to debug the UI or share with friends |
@@ -32,3 +32,4 @@ bottom, and mark any that are later reversed instead of deleting them.
 | 24 | Import Beli rankings only from a user-supplied file. Tummy never takes Beli credentials or calls Beli's private API | Beli has no public API or export, and its terms ban scraping and reverse engineering. Calling it could cost users their Beli accounts, risk App Store review, and break without warning. A US data request isn't guaranteed (its privacy policy promises a copy only in the EEA and UK) |
 | 25 | Want to Try bookmarks are in v1, with the same privacy as rankings, and they post to the Feed | People asked for them, and they feed the activity inbox. Reverses product.md's earlier out-of-scope line |
 | 26 | Privacy is one visibility rule: `AppContext.canSee(_:)` now, row-level security later | Every screen hides private accounts the same way, and the rule maps one-to-one onto RLS |
+| 27 | The tab bar is Home, My Lists, and Profile, plus a + Add tab built as an iOS 26 search-role `UITab`, so it sits apart and becomes the system search field | One native search field for places and people, and the + stands out like Beli's |
