@@ -74,4 +74,19 @@ struct FeedItemTests {
         #expect(items.map(\.verb) == ["revisited", "ranked"])
     }
 
+    @Test func bookmarksMergeByDate() {
+        let ranking = makeRanking(for: me)
+        let bookmark = TestFixtures.makeBookmark("saved", by: friend, daysAgo: 2)
+
+        let items = FeedItem.items(
+            rankings: [ranking],
+            visits: [makeVisit(ranking, daysAgo: 1), makeVisit(ranking, daysAgo: 5)],
+            bookmarks: [bookmark, TestFixtures.makeBookmark("other", by: stranger, daysAgo: 0)],
+            users: [me, friend, stranger],
+            showing: [me.id, friend.id]
+        )
+
+        #expect(items.map(\.verb) == ["revisited", "bookmarked", "ranked"])
+    }
+
 }

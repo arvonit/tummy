@@ -20,6 +20,8 @@ class RateFlowModel {
     let place: Place
     /// Your current ranking of the place, if you've been before
     let existing: ScoredRanking?
+    /// The visit being edited. Editing changes only the visit's details, never the ranking.
+    let editingVisit: Visit?
     let context: AppContext
 
     var category: PlaceCategory
@@ -38,9 +40,40 @@ class RateFlowModel {
     init(summary: PlaceSummary, context: AppContext) {
         place = summary.place
         existing = summary.ranking
+        editingVisit = nil
         category = summary.category
         bucket = summary.ranking?.bucket
         self.context = context
+    }
+
+    init(editing visit: Visit, of ranking: ScoredRanking, context: AppContext) {
+        place = Place(ranking.ranking)
+        existing = ranking
+        editingVisit = visit
+        category = ranking.category
+        bucket = ranking.bucket
+        notes = visit.notes
+        dishes = visit.dishes
+        photos = visit.photos
+        visitDate = visit.date
+        self.context = context
+    }
+
+    var isEditing: Bool { editingVisit != nil }
+
+    /// Save on the edit sheet
+    func saveEdit() async {
+        guard let editingVisit else { return }
+        var visit = editingVisit
+        visit.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        visit.dishes = dishes
+        visit.photos = photos
+        visit.date = visitDate
+        do {
+            try await context.rankingStore.updateVisit(visit)
+        } catch {
+            print("Failed to update visit: \(error)")
+        }
     }
 
     /// A revisit that keeps the same list. Only then is skipping the comparisons allowed.
@@ -124,6 +157,7 @@ class RateFlowModel {
                 by: context.currentUserID,
                 visit: makeVisit(rankingID: UUID())
             )
+            await context.removeMyBookmark(for: place.id)
             path.append(.result)
         } catch {
             print("Failed to save ranking: \(error)")

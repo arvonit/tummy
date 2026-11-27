@@ -8,10 +8,16 @@
 import SwiftUI
 
 /// A map pin: the category symbol in a bucket-colored circle, then the score. Places you've
-/// ranked get a checkmark.
+/// ranked get a checkmark, and places you want to try get a bookmark.
 struct PlacePinView: View {
     let summary: PlaceSummary
     var isSelected = false
+
+    private var badge: String? {
+        if summary.isRanked { return "checkmark.circle.fill" }
+        if summary.isBookmarked { return "bookmark.circle.fill" }
+        return nil
+    }
 
     var body: some View {
         HStack(spacing: 6) {
@@ -31,8 +37,8 @@ struct PlacePinView: View {
         .background(.white, in: .capsule)
         .shadow(color: .black.opacity(0.2), radius: 3, y: 1)
         .overlay(alignment: .bottomTrailing) {
-            if summary.isRanked {
-                Image(systemName: "checkmark.circle.fill")
+            if let badge {
+                Image(systemName: badge)
                     .font(.caption)
                     .foregroundStyle(.white, .tint)
                     .offset(x: 4, y: 4)

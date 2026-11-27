@@ -18,9 +18,17 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = TabBarController()
-        window.makeKeyAndVisible()
         self.window = window
+        showNewSession()
+        window.makeKeyAndVisible()
+    }
+
+    /// Builds the tabs on fresh stores. Signing out or deleting your account calls this again,
+    /// which for now reloads the sample data.
+    func showNewSession() {
+        let authStore = SampleAuthStore()
+        authStore.onReset = { [weak self] in self?.showNewSession() }
+        window?.rootViewController = TabBarController(context: AppContext(authStore: authStore))
     }
 
 }

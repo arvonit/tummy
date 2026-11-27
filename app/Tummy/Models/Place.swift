@@ -31,20 +31,24 @@ struct Place: Identifiable {
     }
 
     init(_ ranking: Ranking) {
-        let restaurant = ranking.restaurant
+        self.init(ranking.restaurant, category: ranking.category)
+    }
+
+    init(_ restaurant: Restaurant, category: PlaceCategory) {
         id = restaurant.mapItemID
         name = restaurant.name
-        category = ranking.category
+        self.category = category
         coordinate = restaurant.coordinate
         city = restaurant.neighborhood
         communityScore = SampleData.communityScore(for: restaurant.mapItemID)
     }
 }
 
-/// What the pin, card, and Place screen show: a place plus your ranking of it, if any
+/// What the pin, card, and Place screen show: a place plus your ranking and bookmark of it
 struct PlaceSummary: Identifiable {
     let place: Place
     let ranking: ScoredRanking?
+    var isBookmarked = false
 
     var id: Place.ID { place.id }
     var isRanked: Bool { ranking != nil }

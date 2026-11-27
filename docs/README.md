@@ -24,14 +24,15 @@ debugged in isolation before any backend exists.
 3. **Rate flow (details sheet → comparisons → result), Feed, and Profile** —
    [plans/03-feed-profile-rating.md](plans/03-feed-profile-rating.md). One plan covering what used
    to be steps 3, 4, 6, and 7, since the Feed and Profile show what the rate flow creates.
-4. Restaurant detail (the rest: photos, all scores, ratings breakdown, and visit history)
+4. **Social graph, search sheet, Place screen, bookmarks, and settings** —
+   [plans/04-social-search-settings.md](plans/04-social-search-settings.md). Follows and private
+   accounts, the activity inbox, live search for places and people, the rest of the Place screen
+   (all scores, visit history, and friends), Want to Try bookmarks, editing and deleting visits,
+   and Settings. Still on sample data.
 5. Supabase backend (auth, Postgres, storage) replaces the sample repositories
-6. Social graph: people search, follow and unfollow, follower lists, and private accounts with
-   follow requests
-7. Settings and App Store readiness: a Settings screen (private account, sign out, and account
-   deletion), editing and deleting visits and rankings, reporting posts and blocking users, the app
-   icon, launch screen, and privacy manifest
-8. Import from Beli: rankings from a CSV or JSON file (see
+6. App Store readiness: reporting posts and blocking users, the app icon, launch screen, and
+   privacy manifest
+7. Import from Beli: rankings from a CSV or JSON file (see
    [product.md](product.md#importing-from-beli))
 
-Steps 1–8 make the MVP, which ships to friends through TestFlight.
+Steps 1–7 make the MVP, which ships to friends through TestFlight.

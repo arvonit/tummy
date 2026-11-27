@@ -42,14 +42,14 @@ duplicate ranking.
 
 ## Navigation
 
-A `UITabBarController` with four tabs:
+A `UITabBarController` with four tabs, shown as icons only (their names stay as VoiceOver labels):
 
 | Tab | Contents |
 | --- | --- |
-| **Feed** | Recent rankings and visits from people you follow, newest first |
-| **My Lists** | Your ranked places with scores. Scrolling chips filter by category (All merges every list, sorted by score) |
-| **Search** | Full-screen map with a search bar pinned to the bottom (Apple Maps style). Zoom and tap restaurant pins to open or rate them, or type to get a results list in a sheet. Also finds people. |
-| **Profile** | Your stats, score distribution, followers, and settings |
+| **Home** | The Feed: recent rankings, visits, and bookmarks from people you follow, newest first, with "Tummy" centered in the bar. Your own items read "You ranked…". A bell opens the activity inbox |
+| **My Lists** | Been (your ranked places with scores) and Want to Try (your bookmarks). Scrolling chips filter by category (All merges every list, sorted by score) |
+| **Search** | Full-screen map with a search bar pinned to the bottom (Apple Maps style). Zoom and tap pins to open, rate, or bookmark places. The bar opens a sheet that searches your and friends' places, people, and Apple Maps as you type |
+| **Profile** | Your stats, score distribution, followers, Been and Want to Try, and a gear for Settings |
 
 **Rating** is a modal flow, not a tab. It starts from a restaurant (map pin, search result, or
 detail page) or from a Feed item. A `+` button in Feed and My Lists, which needs a place picker,
@@ -61,6 +61,43 @@ is deferred.
 - A user can make their account **private**. Follows of a private account become requests that
   need approval, and only approved followers see that user's list, visits, and photos.
 - The feed is reverse-chronological, built from accounts you follow.
+- Follow buttons read Follow, Follow Back, Requested (tap to cancel), or Following (tap to
+  unfollow, with a confirmation). You can remove someone from your own followers.
+- Going private keeps your current followers. Going public approves any pending requests.
+- A private profile you don't follow shows only its header, counts, and a Follow button.
+
+## Activity inbox
+
+The bell on the Feed opens an inbox with a dot for anything new since you last looked:
+
+- Follow requests, pinned at the top, with Approve and Decline
+- New followers, and private accounts that accepted your request
+- A friend ranked a place you've ranked (after you did), or a place on your Want to Try list
+- A friend bookmarked a place you've ranked
+
+Likes and comments will join it later.
+
+## Bookmarks (Want to Try)
+
+A bookmark button on the map card, Place screen, Feed cells, and search results saves a place
+you haven't been to. Bookmarks show in My Lists under Want to Try, get their own pin badge on the
+map, and post "X bookmarked Y" to the Feed. They follow the same privacy as rankings. Ranking a
+place removes your bookmark of it.
+
+## Place screen
+
+A map header, then your score, your friends' average (with a count), and the community score.
+Below that: your visits (each can be edited or deleted), friends who went with their scores and
+latest notes, and friends who want to try it.
+
+## Editing and Settings
+
+- Your own visits have a … menu with Edit and Delete in the Feed, on your Profile, and on the
+  Place screen. Edit reuses the rate flow's details sheet for notes, dishes, photos, and date.
+- Deleting your only visit to a place offers to remove the place from your lists instead, so a
+  ranking always has a visit. Removing a ranking always asks first.
+- Settings has Edit Profile (name, @handle, and Private Account), the app version, Sign Out, and
+  Delete Account, which asks you to type your @handle.
 
 ## Restaurant data
 
@@ -87,7 +124,7 @@ Tummy never asks for Beli credentials or calls Beli's servers (see [decisions.md
 
 ## Out of scope for v1
 
-- Leaderboards, want-to-try lists, and lists of places to try
+- Leaderboards and curated lists of places to try (Want to Try bookmarks are in)
 - Ranking dishes
 - Android or web clients
 - Offline mode (deferred; see [decisions.md](decisions.md))

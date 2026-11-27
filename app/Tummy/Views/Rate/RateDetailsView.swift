@@ -18,19 +18,21 @@ struct RateDetailsView: View {
 
     var body: some View {
         Form {
-            Section {
-                Picker("Add to my list of", selection: $model.category) {
-                    ForEach(PlaceCategory.allCases, id: \.self) { category in
-                        Label(category.title, systemImage: category.symbolName)
+            if !model.isEditing {
+                Section {
+                    Picker("Add to my list of", selection: $model.category) {
+                        ForEach(PlaceCategory.allCases, id: \.self) { category in
+                            Label(category.title, systemImage: category.symbolName)
+                        }
                     }
+                    .pickerStyle(.menu)
                 }
-                .pickerStyle(.menu)
-            }
 
-            Section("How was it?") {
-                bucketPicker
-                if model.existing != nil && model.isSameList {
-                    Toggle("Re-rank", isOn: $model.reRank)
+                Section("How was it?") {
+                    bucketPicker
+                    if model.existing != nil && model.isSameList {
+                        Toggle("Re-rank", isOn: $model.reRank)
+                    }
                 }
             }
 
@@ -41,8 +43,8 @@ struct RateDetailsView: View {
                 dateRow
             }
         }
-        .navigationTitle(model.place.name)
-        .navigationSubtitle(model.category.singularTitle)
+        .navigationTitle(model.isEditing ? "Edit Visit" : model.place.name)
+        .navigationSubtitle(model.isEditing ? model.place.name : model.category.singularTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -51,9 +53,16 @@ struct RateDetailsView: View {
         }
         .safeAreaInset(edge: .bottom) {
             Button {
-                Task { await model.confirmDetails() }
+                Task {
+                    if model.isEditing {
+                        await model.saveEdit()
+                        onClose()
+                    } else {
+                        await model.confirmDetails()
+                    }
+                }
             } label: {
-                Text("Rank")
+                Text(model.isEditing ? "Save" : "Rank")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)

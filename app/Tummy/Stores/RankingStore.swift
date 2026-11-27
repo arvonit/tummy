@@ -29,6 +29,10 @@ protocol RankingStore: AnyObject, Observable {
     ) async throws -> Ranking
 
     func addVisit(_ visit: Visit) async throws
+    /// Replaces the visit with the same ID
+    func updateVisit(_ visit: Visit) async throws
+    /// Deletes one visit. A ranking's only visit goes with the ranking, through `delete`.
+    func deleteVisit(_ id: Visit.ID) async throws
     func delete(_ id: Ranking.ID) async throws
 }
 
@@ -84,6 +88,20 @@ class SampleRankingStore: RankingStore {
 
     func addVisit(_ visit: Visit) async throws {
         visits.append(visit)
+    }
+
+    func updateVisit(_ visit: Visit) async throws {
+        guard let index = visits.firstIndex(where: { $0.id == visit.id }) else { return }
+        visits[index] = visit
+    }
+
+    func deleteVisit(_ id: Visit.ID) async throws {
+        guard let visit = visits.first(where: { $0.id == id }) else { return }
+        assert(
+            visits.contains { $0.rankingID == visit.rankingID && $0.id != id },
+            "Delete the ranking instead of its only visit"
+        )
+        visits.removeAll { $0.id == id }
     }
 
     func delete(_ id: Ranking.ID) async throws {

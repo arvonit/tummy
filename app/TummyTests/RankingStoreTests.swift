@@ -130,4 +130,21 @@ struct RankingStoreTests {
         #expect(store.rankings.allSatisfy { $0.position == 0 })
     }
 
+    @Test func updateAndDeleteVisits() async throws {
+        let store = try await makeStore(["A"])
+        let ranking = store.rankings[0]
+        try await store.addVisit(
+            Visit(id: UUID(), rankingID: ranking.id, date: .now, createdAt: .now)
+        )
+        var first = store.visits[0]
+
+        first.notes = "Edited"
+        try await store.updateVisit(first)
+        #expect(store.visits.first { $0.id == first.id }?.notes == "Edited")
+
+        try await store.deleteVisit(first.id)
+        #expect(store.visits.count == 1)
+        #expect(store.visits[0].rankingID == ranking.id)
+    }
+
 }

@@ -55,18 +55,31 @@ protocol RankingStore: AnyObject, Observable {
     var visits: [Visit] { get }
     func rank(_:category:bucket:at:by:visit:) async throws -> Ranking
     func addVisit(_ visit: Visit) async throws
+    func updateVisit(_ visit: Visit) async throws
+    func deleteVisit(_ id: Visit.ID) async throws
     func delete(_ id: Ranking.ID) async throws
 }
 ```
 
 UIKit screens read stores in `updateProperties()` and SwiftUI views read them in `body`, so both
-redraw when the data changes. `UserStore` holds users and follows. `TabBarController` creates
-one `AppContext` (the ranking, user, and place stores plus a location manager) and passes it to
-every tab, so a change in one tab shows in the others. Feed items aren't stored: `FeedItem` builds
-them from visits, and a ranking's first visit reads "ranked".
+redraw when the data changes. The other stores:
 
-- **Now**: `SampleRankingStore` and `SampleUserStore` keep data in memory, loaded from bundled
-  JSON.
+- `UserStore`: users, follows (pending or accepted), and when you last opened the inbox. It
+  follows, unfollows, answers requests, removes followers, and updates your profile.
+- `BookmarkStore`: everyone's Want to Try bookmarks.
+- `AuthStore`: sign out and delete account. The sample version rebuilds the app on fresh sample
+  data; Supabase Auth replaces it.
+
+`SceneDelegate` creates one `AppContext` (the stores plus a location manager) and
+`TabBarController` passes it to every tab, so a change in one tab shows in the others.
+`AppContext.canSee(_:)` is the one privacy rule every screen uses: you, public accounts, and
+private accounts that accepted your follow.
+
+Feed and inbox items aren't stored. `FeedItem` builds them from visits and bookmarks (a ranking's
+first visit reads "ranked"), and `ActivityItem` builds the inbox from follows, rankings, visits,
+and bookmarks.
+
+- **Now**: the `Sample*` stores keep data in memory, loaded from bundled JSON.
 - **Soon**: `SupabaseRankingStore` built on `supabase-swift`.
 - **Later**: an implementation that calls our own API in `services/api`, with no screen changes.
 
@@ -94,8 +107,10 @@ store implementations. Supabase can stay as the hosted Postgres, Auth, and Stora
 ## Data model (draft)
 
 ```
-profiles      id (= auth uid), username unique, display_name, avatar_path, is_private, created_at
-follows       follower_id, followee_id, status ('pending' | 'accepted'), created_at
+profiles      id (= auth uid), username unique, display_name, avatar_path, is_private,
+              activity_seen_at, created_at
+follows       follower_id, followee_id, status ('pending' | 'accepted'), created_at,
+              accepted_at null (set only when a request is approved)
               PK (follower_id, followee_id)
 restaurants   id uuid, apple_place_id unique null, name, address, latitude, longitude,
               cuisine, neighborhood, created_at
@@ -105,6 +120,8 @@ rankings      id uuid, user_id, restaurant_id,
               UNIQUE (user_id, restaurant_id), UNIQUE (user_id, category, bucket, position)
 visits        id uuid, ranking_id, visited_on date, notes text, dishes text[], created_at
 visit_photos  id uuid, visit_id, storage_path, sort_order, width, height
+bookmarks     id uuid, user_id, restaurant_id, category, created_at
+              UNIQUE (user_id, restaurant_id)
 ```
 
 Feed items are visits and new rankings from accounts the viewer follows, which RLS filters

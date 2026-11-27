@@ -42,7 +42,11 @@ class SearchViewController: UIViewController {
         let map = UIHostingController(rootView: SearchMapView(
             context: context,
             onOpen: { [weak self, context] in self?.showPlace($0.place, context: context) },
-            onRank: { [weak self, context] in self?.presentRateFlow(for: $0, context: context) }
+            onRank: { [weak self, context] in self?.presentRateFlow(for: $0, context: context) },
+            onOpenUser: { [weak self, context] in self?.showProfile(of: $0, context: context) },
+            onShowPeople: { [weak self, context] users in
+                self?.showPeople(title: "People", context: context) { users }
+            }
         ))
         map.view.translatesAutoresizingMaskIntoConstraints = false
 

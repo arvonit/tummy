@@ -13,7 +13,7 @@ nonisolated struct Visit: Identifiable, Hashable {
     let id: UUID
     var rankingID: Ranking.ID
     /// The day you went, which you can backdate
-    let date: Date
+    var date: Date
     /// When it was logged, to order visits on the same day
     let createdAt: Date
     var notes = ""
@@ -23,6 +23,10 @@ nonisolated struct Visit: Identifiable, Hashable {
 
     /// Today, Yesterday, a weekday within the last week, or "November 8"
     var dayText: String {
+        Self.relativeDay(date)
+    }
+
+    static func relativeDay(_ date: Date) -> String {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return "Today" }
         if calendar.isDateInYesterday(date) { return "Yesterday" }
@@ -34,5 +38,12 @@ nonisolated struct Visit: Identifiable, Hashable {
 
     static func isOlder(_ first: Visit, _ second: Visit) -> Bool {
         (first.date, first.createdAt) < (second.date, second.createdAt)
+    }
+
+    /// The oldest visit of each ranking, which is when it was ranked
+    static func firstVisitIDs(_ visits: [Visit]) -> Set<Visit.ID> {
+        Set(Dictionary(grouping: visits, by: \.rankingID).values.compactMap {
+            $0.min(by: isOlder)?.id
+        })
     }
 }

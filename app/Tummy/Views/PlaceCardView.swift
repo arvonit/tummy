@@ -11,6 +11,7 @@ import SwiftUI
 /// The card that slides up when a pin is selected. Tapping it opens the Place screen.
 struct PlaceCardView: View {
     let summary: PlaceSummary
+    let context: AppContext
     let userLocation: CLLocation?
     let onOpen: () -> Void
     let onRank: () -> Void
@@ -29,10 +30,13 @@ struct PlaceCardView: View {
 
             VStack(spacing: 12) {
                 ScoreBadgeView(score: summary.score, bucket: summary.bucket)
-                Button("Rank", systemImage: "plus.circle", action: onRank)
-                    .labelStyle(.iconOnly)
-                    .font(.title)
-                    .tint(.primary)
+                HStack(spacing: 12) {
+                    BookmarkButton(place: summary.place, context: context)
+                    Button("Rank", systemImage: "plus.circle", action: onRank)
+                        .labelStyle(.iconOnly)
+                        .tint(.primary)
+                }
+                .font(.title)
             }
         }
         .padding(20)
@@ -47,12 +51,14 @@ struct PlaceCardView: View {
         Spacer()
         PlaceCardView(
             summary: PlaceSummary.samples[2],
+            context: AppContext(),
             userLocation: CLLocation(latitude: 40.7265, longitude: -73.9866),
             onOpen: {},
             onRank: {}
         )
         PlaceCardView(
             summary: PlaceSummary(place: PlaceSummary.samples[5].place, ranking: nil),
+            context: AppContext(),
             userLocation: nil,
             onOpen: {},
             onRank: {}

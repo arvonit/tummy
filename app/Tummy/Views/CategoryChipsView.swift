@@ -9,10 +9,8 @@ import SwiftUI
 
 /// A horizontally scrolling row of capsule buttons: "All" followed by each category
 struct CategoryChipsView: View {
-    /// Called with the new selection, where nil means "All"
-    let onSelectionChange: (PlaceCategory?) -> Void
-
-    @State private var selectedCategory: PlaceCategory?
+    /// nil means "All"
+    @Binding var selectedCategory: PlaceCategory?
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -35,7 +33,6 @@ struct CategoryChipsView: View {
 
         return Button {
             selectedCategory = category
-            onSelectionChange(category)
         } label: {
             Text(title)
                 .font(.subheadline.weight(.medium))
@@ -59,6 +56,6 @@ struct CategoryChipsView: View {
     ZStack(alignment: .top) {
         LinearGradient(colors: [.orange, .pink], startPoint: .leading, endPoint: .trailing)
             .ignoresSafeArea()
-        CategoryChipsView { _ in }
+        CategoryChipsView(selectedCategory: .constant(.bar))
     }
 }

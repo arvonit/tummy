@@ -15,6 +15,8 @@ enum SampleData {
     static var rankings: [Ranking] { loaded.rankings }
     static var visits: [Visit] { loaded.visits }
     private static let loaded = loadRankings()
+    /// Bookmarks decoded from sample_bookmarks.json, which point at places in the sample rankings
+    static let bookmarks = loadBookmarks()
 
     /// A made-up average score from all users, until the backend has real ones. It's hashed from
     /// the Apple ID so it stays the same across launches, and spread on a bell curve around 7.3.
@@ -28,6 +30,8 @@ enum SampleData {
         let currentUser: User
         let all: [User]
         let follows: [Follow]
+        /// When you last opened the inbox, so some activity starts out unread
+        let activitySeenAt: Date
     }
 
     private nonisolated struct UsersFile: Decodable {
@@ -35,12 +39,33 @@ enum SampleData {
             let name: String
             let handle: String
             let memberSince: Date
+            let isPrivate: Bool?
+
+            enum CodingKeys: String, CodingKey {
+                case name, handle, memberSince
+                case isPrivate = "private"
+            }
+        }
+
+        struct FollowEntry: Decodable {
+            let follower: String
+            let followee: String
+            let daysAgo: Int
+            /// Only set on follows that started as a request
+            let acceptedDaysAgo: Int?
+            let status: FollowStatus?
         }
 
         let currentUser: String
+        let activitySeenDaysAgo: Int
         let users: [Entry]
-        /// [follower handle, followee handle] pairs
-        let follows: [[String]]
+        let follows: [FollowEntry]
+    }
+
+    private nonisolated struct BookmarkEntry: Decodable {
+        let user: String
+        let mapItemID: String
+        let daysAgo: Int
     }
 
     private nonisolated struct RankingEntry: Decodable {
@@ -73,22 +98,59 @@ enum SampleData {
         return decoded
     }
 
+    /// Midnight `daysAgo` days before today
+    private static func day(_ daysAgo: Int) -> Date {
+        let calendar = Calendar.current
+        return calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: .now))!
+    }
+
     private static func loadUsers() -> Users {
         let file = decode(UsersFile.self, from: "sample_users")
         let users = file.users.map {
-            User(id: UUID(), name: $0.name, handle: $0.handle, memberSince: $0.memberSince)
+            User(
+                id: UUID(),
+                name: $0.name,
+                handle: $0.handle,
+                memberSince: $0.memberSince,
+                isPrivate: $0.isPrivate ?? false
+            )
         }
         let idsByHandle = Dictionary(uniqueKeysWithValues: users.map { ($0.handle, $0.id) })
 
         return Users(
             currentUser: users.first { $0.handle == file.currentUser }!,
             all: users,
-            follows: file.follows.compactMap { pair in
-                guard let follower = idsByHandle[pair[0]], let followee = idsByHandle[pair[1]]
-                else { return nil }
-                return Follow(followerID: follower, followeeID: followee)
-            }
+            follows: file.follows.compactMap { entry in
+                guard let follower = idsByHandle[entry.follower],
+                      let followee = idsByHandle[entry.followee] else { return nil }
+                return Follow(
+                    followerID: follower,
+                    followeeID: followee,
+                    status: entry.status ?? .accepted,
+                    createdAt: day(entry.daysAgo),
+                    acceptedAt: entry.acceptedDaysAgo.map(day)
+                )
+            },
+            activitySeenAt: day(file.activitySeenDaysAgo)
         )
+    }
+
+    private static func loadBookmarks() -> [Bookmark] {
+        let entries = decode([BookmarkEntry].self, from: "sample_bookmarks")
+        let userIDsByHandle = Dictionary(uniqueKeysWithValues: users.all.map { ($0.handle, $0.id) })
+        return entries.compactMap { entry in
+            guard let userID = userIDsByHandle[entry.user],
+                  let ranking = rankings.first(where: {
+                      $0.restaurant.mapItemID == entry.mapItemID
+                  }) else { return nil }
+            return Bookmark(
+                id: UUID(),
+                userID: userID,
+                restaurant: ranking.restaurant,
+                category: ranking.category,
+                createdAt: day(entry.daysAgo)
+            )
+        }
     }
 
     private static func loadRankings() -> (rankings: [Ranking], visits: [Visit]) {
@@ -130,11 +192,7 @@ enum SampleData {
             let visitEntries = entry.visits
                 ?? [.init(daysAgo: index * 11 % 42 + 3, notes: nil, dishes: nil)]
             visits += visitEntries.map { visitEntry in
-                let date = Calendar.current.date(
-                    byAdding: .day,
-                    value: -visitEntry.daysAgo,
-                    to: Calendar.current.startOfDay(for: .now)
-                )!
+                let date = day(visitEntry.daysAgo)
                 return Visit(
                     id: UUID(),
                     rankingID: ranking.id,

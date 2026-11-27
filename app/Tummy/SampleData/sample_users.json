@@ -1,18 +1,36 @@
 {
   "currentUser": "arvonit",
+  "activitySeenDaysAgo": 2,
   "users": [
     { "name": "Arvind Kasiliya", "handle": "arvonit", "memberSince": "2025-01-12T00:00:00Z" },
     { "name": "Maya Chen", "handle": "mayaeats", "memberSince": "2024-06-03T00:00:00Z" },
     { "name": "Jordan Brooks", "handle": "jbrooks", "memberSince": "2025-03-21T00:00:00Z" },
     { "name": "Priya Raman", "handle": "priyar", "memberSince": "2024-11-09T00:00:00Z" },
-    { "name": "Leo Martins", "handle": "leom", "memberSince": "2025-07-30T00:00:00Z" },
+    { "name": "Leo Martins", "handle": "leom", "memberSince": "2025-07-30T00:00:00Z", "private": true },
     { "name": "Sofia Alvarez", "handle": "sofiaa", "memberSince": "2024-02-14T00:00:00Z" },
-    { "name": "Sam Okafor", "handle": "samokafor", "memberSince": "2025-09-05T00:00:00Z" }
+    { "name": "Sam Okafor", "handle": "samokafor", "memberSince": "2025-09-05T00:00:00Z" },
+    { "name": "Nora Patel", "handle": "norap", "memberSince": "2025-05-18T00:00:00Z", "private": true },
+    { "name": "Theo Kim", "handle": "theokim", "memberSince": "2026-02-02T00:00:00Z" },
+    { "name": "Ava Rossi", "handle": "avarossi", "memberSince": "2026-08-27T00:00:00Z" }
   ],
   "follows": [
-    ["arvonit", "mayaeats"], ["arvonit", "jbrooks"], ["arvonit", "priyar"],
-    ["arvonit", "leom"], ["arvonit", "sofiaa"], ["arvonit", "samokafor"],
-    ["mayaeats", "arvonit"], ["jbrooks", "arvonit"], ["priyar", "arvonit"], ["sofiaa", "arvonit"],
-    ["mayaeats", "priyar"], ["priyar", "mayaeats"], ["leom", "jbrooks"], ["sofiaa", "mayaeats"]
+    { "follower": "arvonit", "followee": "mayaeats", "daysAgo": 300 },
+    { "follower": "arvonit", "followee": "jbrooks", "daysAgo": 250 },
+    { "follower": "arvonit", "followee": "priyar", "daysAgo": 200 },
+    { "follower": "arvonit", "followee": "leom", "daysAgo": 9, "acceptedDaysAgo": 1 },
+    { "follower": "arvonit", "followee": "sofiaa", "daysAgo": 150 },
+    { "follower": "arvonit", "followee": "samokafor", "daysAgo": 60 },
+    { "follower": "mayaeats", "followee": "arvonit", "daysAgo": 299 },
+    { "follower": "jbrooks", "followee": "arvonit", "daysAgo": 240 },
+    { "follower": "priyar", "followee": "arvonit", "daysAgo": 5 },
+    { "follower": "sofiaa", "followee": "arvonit", "daysAgo": 1 },
+    { "follower": "theokim", "followee": "arvonit", "daysAgo": 1, "status": "pending" },
+    { "follower": "avarossi", "followee": "arvonit", "daysAgo": 3, "status": "pending" },
+    { "follower": "mayaeats", "followee": "priyar", "daysAgo": 100 },
+    { "follower": "priyar", "followee": "mayaeats", "daysAgo": 100 },
+    { "follower": "leom", "followee": "jbrooks", "daysAgo": 80 },
+    { "follower": "sofiaa", "followee": "mayaeats", "daysAgo": 70 },
+    { "follower": "norap", "followee": "mayaeats", "daysAgo": 40 },
+    { "follower": "mayaeats", "followee": "norap", "daysAgo": 40 }
   ]
 }

@@ -10,7 +10,16 @@ import UIKit
 class TabBarController: UITabBarController {
 
     // One set of stores, so a change made in one tab shows up in the others
-    let context = AppContext()
+    let context: AppContext
+
+    init(context: AppContext = AppContext()) {
+        self.context = context
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -18,11 +27,11 @@ class TabBarController: UITabBarController {
         viewControllers = [
             makeTab(
                 FeedViewController(context: context),
-                title: "Feed",
-                imageName: "list.bullet.rectangle"
+                title: "Home",
+                imageName: "house"
             ),
             makeTab(
-                MyListsViewController(context: context),
+                ListsViewController(user: context.userStore.currentUser, context: context),
                 title: "My Lists",
                 imageName: "list.number"
             ),
@@ -41,11 +50,13 @@ class TabBarController: UITabBarController {
         imageName: String
     ) -> UINavigationController {
         let navigationController = UINavigationController(rootViewController: rootViewController)
+        // Icons only. The title stays as the VoiceOver label.
         navigationController.tabBarItem = UITabBarItem(
-            title: title,
+            title: nil,
             image: UIImage(systemName: imageName),
             selectedImage: nil
         )
+        navigationController.tabBarItem.accessibilityLabel = title
         return navigationController
     }
 

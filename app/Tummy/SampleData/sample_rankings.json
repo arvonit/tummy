@@ -38,8 +38,6 @@
   { "user": "arvonit", "name": "Abraço", "cuisine": "Coffee", "neighborhood": "East Village", "category": "cafe", "bucket": "like", "mapItemID": "I4BACB91A8821A963", "latitude": 40.7274254, "longitude": -73.9861232 },
   { "user": "arvonit", "name": "Ninth Street Espresso", "cuisine": "Coffee", "neighborhood": "Alphabet City", "category": "cafe", "bucket": "fine", "mapItemID": "I3A92FC57BC7219D4", "latitude": 40.7250371, "longitude": -73.9778181 },
 
-  { "user": "arvonit", "name": "Morgenstern's Finest Ice Cream", "cuisine": "Ice cream", "neighborhood": "SoHo", "category": "dessert", "bucket": "like", "mapItemID": "I323BEBCB706E787", "latitude": 40.7271524, "longitude": -73.9999032 },
-  { "user": "arvonit", "name": "Veniero's Pastry", "cuisine": "Cannoli", "neighborhood": "East Village", "category": "dessert", "bucket": "like", "mapItemID": "I16F96E7F5702AB63", "latitude": 40.7294864, "longitude": -73.9845085 },
   { "user": "arvonit", "name": "Davey's Ice Cream", "cuisine": "Ice cream", "neighborhood": "East Village", "category": "dessert", "bucket": "fine", "mapItemID": "I60A681E8E8E8C629", "latitude": 40.7290106, "longitude": -73.9865773 },
 
   { "user": "mayaeats", "name": "Dhamaka", "cuisine": "Indian", "neighborhood": "Lower East Side", "category": "restaurant", "bucket": "like", "mapItemID": "I18C0B9513FC3E18A", "latitude": 40.7182402, "longitude": -73.987999, "visits": [{ "daysAgo": 0, "notes": "Goat neck was unreal. Go with a group.", "dishes": ["Gurda kapoora", "Goat neck"] }] },

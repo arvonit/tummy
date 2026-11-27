@@ -8,7 +8,7 @@
 import SwiftUI
 import UIKit
 
-/// Your visits and those of people you follow, newest first
+/// Your visits and bookmarks and those of people you follow, newest first
 class FeedViewController: UIViewController, UICollectionViewDelegate {
 
     let context: AppContext
@@ -16,6 +16,7 @@ class FeedViewController: UIViewController, UICollectionViewDelegate {
     var collectionView: UICollectionView!
     var dataSource: UICollectionViewDiffableDataSource<Int, FeedItem.ID>!
     var itemsByID: [FeedItem.ID: FeedItem] = [:]
+    var activityButton: UIBarButtonItem!
 
     init(context: AppContext = AppContext()) {
         self.context = context
@@ -33,17 +34,48 @@ class FeedViewController: UIViewController, UICollectionViewDelegate {
         configDataSource()
     }
 
-    /// Runs again whenever the rankings, visits, or follows it reads change
+    /// Runs again whenever the rankings, visits, bookmarks, or follows it reads change
     override func updateProperties() {
         super.updateProperties()
-        let me = context.currentUserID
-        applySnapshot(context.feedItems(showing: Set(context.userStore.following(of: me) + [me])))
+        let userIDs = context.followingIDs.union([context.currentUserID])
+        applySnapshot(context.feedItems(showing: userIDs))
+        activityButton.badge = context.hasUnreadActivity ? .indicator() : nil
     }
 
     func configViewController() {
-        title = "Feed"
+        // Not `title`, which would also set the tab's label
+        navigationItem.title = "Home"
+        navigationItem.titleView = makeAppNameLabel()
+        navigationItem.largeTitleDisplayMode = .never
         view.backgroundColor = .systemBackground
-        navigationController?.navigationBar.prefersLargeTitles = true
+
+        activityButton = UIBarButtonItem(
+            title: "Activity",
+            image: UIImage(systemName: "bell"),
+            primaryAction: UIAction { [weak self] _ in self?.showActivity() }
+        )
+        navigationItem.rightBarButtonItem = activityButton
+    }
+
+    /// "Tummy" in the center of the bar, in the serif used for place names
+    func makeAppNameLabel() -> UILabel {
+        let label = UILabel()
+        label.text = "Tummy"
+        let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .title2)
+            .withDesign(.serif)?
+            .withSymbolicTraits(.traitBold)
+        let font = descriptor.map { UIFont(descriptor: $0, size: 0) }
+            ?? .preferredFont(forTextStyle: .title2)
+        // Grows with the user's text size, like the rest of the bar
+        label.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: font)
+        label.adjustsFontForContentSizeCategory = true
+        label.accessibilityTraits = .header
+        return label
+    }
+
+    func showActivity() {
+        let activity = ActivityViewController(context: context)
+        navigationController?.pushViewController(activity, animated: true)
     }
 
     func configCollectionView() {
@@ -66,11 +98,14 @@ class FeedViewController: UIViewController, UICollectionViewDelegate {
     func configDataSource() {
         let context = context
         let feedCell = ViewHelper.makeFeedCell(
+            context: context,
             onOpenUser: { [weak self] in self?.showProfile(of: $0, context: context) },
             onRank: { [weak self] item in
-                let summary = context.summary(for: item.ranking.ranking)
+                let summary = context.summary(for: item.restaurant, category: item.category)
                 self?.presentRateFlow(for: summary, context: context)
-            }
+            },
+            onEdit: { [weak self] in self?.presentEditVisit($0, of: $1, context: context) },
+            onDelete: { [weak self] in self?.confirmDeleteVisit($0, of: $1, context: context) }
         )
 
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) {
@@ -102,7 +137,7 @@ class FeedViewController: UIViewController, UICollectionViewDelegate {
         guard let id = dataSource.itemIdentifier(for: indexPath), let item = itemsByID[id] else {
             return
         }
-        showPlace(Place(item.ranking.ranking), context: context)
+        showPlace(Place(item.restaurant, category: item.category), context: context)
     }
 
 }

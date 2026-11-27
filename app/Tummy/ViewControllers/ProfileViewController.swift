@@ -8,17 +8,18 @@
 import SwiftUI
 import UIKit
 
-/// A person's header, score stats, and activity. Read-only for people other than you.
+/// A person's header, score stats, and activity. Read-only for people other than you, and only
+/// the header for a private account you don't follow.
 class ProfileViewController: UIViewController, UICollectionViewDelegate {
 
     // nonisolated so diffable data sources can hash it off the main actor
     nonisolated enum Item: Hashable {
         case header
         case stats
-        case visit(Visit.ID)
+        case feedItem(FeedItem.ID)
     }
 
-    let user: User
+    let userID: User.ID
     let context: AppContext
 
     var collectionView: UICollectionView!
@@ -26,10 +27,12 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
     var rankings: [ScoredRanking] = []
     var itemsByID: [FeedItem.ID: FeedItem] = [:]
 
-    var isCurrentUser: Bool { user.id == context.currentUserID }
+    /// Read from the store, so edits to your name and handle show right away
+    var user: User { context.userStore.user(userID)! }
+    var isCurrentUser: Bool { userID == context.currentUserID }
 
     init(user: User, context: AppContext = AppContext()) {
-        self.user = user
+        userID = user.id
         self.context = context
         super.init(nibName: nil, bundle: nil)
     }
@@ -45,18 +48,25 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
         configDataSource()
     }
 
-    /// Runs again whenever the rankings, visits, or follows it reads change
+    /// Runs again whenever the rankings, visits, bookmarks, or follows it reads change
     override func updateProperties() {
         super.updateProperties()
-        rankings = ScoreCurve.scored(context.rankingStore.rankings.filter { $0.userID == user.id })
-        applySnapshot(context.feedItems(showing: [user.id]))
+        navigationItem.title = user.name
+        let canSee = context.canSee(userID)
+        rankings = canSee ? context.scoredRankings(of: userID) : []
+        applySnapshot(canSee ? context.feedItems(showing: [userID]) : [], showsStats: canSee)
     }
 
     func configViewController() {
-        // Not `title`, which would also rename the Profile tab
-        navigationItem.title = user.name
         view.backgroundColor = .systemBackground
         navigationController?.navigationBar.prefersLargeTitles = true
+        if isCurrentUser {
+            navigationItem.rightBarButtonItem = UIBarButtonItem(
+                title: "Settings",
+                image: UIImage(systemName: "gearshape"),
+                primaryAction: UIAction { [weak self] _ in self?.showSettings() }
+            )
+        }
     }
 
     func configCollectionView() {
@@ -91,12 +101,15 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
             }
         }
         let feedCell = ViewHelper.makeFeedCell(
+            context: context,
             // Already on this person's profile
             onOpenUser: { _ in },
             onRank: { [weak self] item in
-                let summary = context.summary(for: item.ranking.ranking)
+                let summary = context.summary(for: item.restaurant, category: item.category)
                 self?.presentRateFlow(for: summary, context: context)
-            }
+            },
+            onEdit: { [weak self] in self?.presentEditVisit($0, of: $1, context: context) },
+            onDelete: { [weak self] in self?.confirmDeleteVisit($0, of: $1, context: context) }
         )
 
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) {
@@ -110,7 +123,7 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
                 collectionView.dequeueConfiguredReusableCell(
                     using: statsCell, for: indexPath, item: item
                 )
-            case .visit(let id):
+            case .feedItem(let id):
                 self?.itemsByID[id].map {
                     collectionView.dequeueConfiguredReusableCell(
                         using: feedCell, for: indexPath, item: $0
@@ -122,20 +135,71 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
 
     func makeHeader() -> ProfileHeaderView {
         let userStore = context.userStore
-        // Tab 1 is My Lists
-        let openMyLists: () -> Void = { [weak self] in self?.tabBarController?.selectedIndex = 1 }
+        let canSee = context.canSee(userID)
+        let userID = userID
+        let followers = { userStore.followers(of: userID).compactMap(userStore.user) }
+        let following = { userStore.following(of: userID).compactMap(userStore.user) }
+
+        var actions = ProfileHeaderView.Actions()
+        if canSee {
+            actions.onOpenFollowers = { [weak self] in
+                guard let self else { return }
+                showPeople(
+                    title: "Followers",
+                    context: context,
+                    canRemoveFollowers: isCurrentUser,
+                    users: followers
+                )
+            }
+            actions.onOpenFollowing = { [weak self] in
+                guard let self else { return }
+                showPeople(title: "Following", context: context, users: following)
+            }
+            actions.onOpenBeen = { [weak self] in self?.openLists(.been) }
+            actions.onOpenWantToTry = { [weak self] in self?.openLists(.wantToTry) }
+        }
+        if isCurrentUser {
+            actions.onEditProfile = { [weak self] in
+                guard let self else { return }
+                presentEditProfile(context: context)
+            }
+        }
+
         return ProfileHeaderView(
             user: user,
-            followerCount: userStore.followers(of: user.id).count,
-            followingCount: userStore.following(of: user.id).count,
+            context: context,
+            followerCount: userStore.followers(of: userID).count,
+            followingCount: userStore.following(of: userID).count,
             rankedCount: rankings.count,
-            onOpenBeen: isCurrentUser ? openMyLists : nil
+            wantToTryCount: canSee ? context.bookmarks(of: userID).count : 0,
+            isLocked: !canSee,
+            actions: actions
         )
     }
 
-    func applySnapshot(_ items: [FeedItem]) {
+    /// Your own lists are the My Lists tab. Other people's are pushed here.
+    func openLists(_ mode: ListsFilter.Mode) {
+        guard isCurrentUser else {
+            showLists(of: user, mode: mode, context: context)
+            return
+        }
+        // Tab 1 is My Lists
+        let lists = (tabBarController?.viewControllers?[1] as? UINavigationController)?
+            .viewControllers.first as? ListsViewController
+        lists?.filter.mode = mode
+        tabBarController?.selectedIndex = 1
+    }
+
+    func showSettings() {
+        let settings = UIHostingController(rootView: SettingsView(context: context))
+        settings.navigationItem.largeTitleDisplayMode = .never
+        navigationController?.pushViewController(settings, animated: true)
+    }
+
+    func applySnapshot(_ items: [FeedItem], showsStats: Bool) {
         itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
-        let allItems = [Item.header, .stats] + items.map { Item.visit($0.id) }
+        let allItems = [Item.header] + (showsStats ? [.stats] : [])
+            + items.map { Item.feedItem($0.id) }
 
         var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
         snapshot.appendSections([0])
@@ -151,14 +215,14 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
         _ collectionView: UICollectionView,
         shouldSelectItemAt indexPath: IndexPath
     ) -> Bool {
-        if case .visit = dataSource.itemIdentifier(for: indexPath) { true } else { false }
+        if case .feedItem = dataSource.itemIdentifier(for: indexPath) { true } else { false }
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
-        guard case .visit(let id) = dataSource.itemIdentifier(for: indexPath),
+        guard case .feedItem(let id) = dataSource.itemIdentifier(for: indexPath),
               let item = itemsByID[id] else { return }
-        showPlace(Place(item.ranking.ranking), context: context)
+        showPlace(Place(item.restaurant, category: item.category), context: context)
     }
 
 }
