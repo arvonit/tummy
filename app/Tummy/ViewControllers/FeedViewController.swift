@@ -8,7 +8,7 @@
 import SwiftUI
 import UIKit
 
-/// Your visits and bookmarks and those of people you follow, newest first
+/// Your rankings and bookmarks and those of people you follow, newest first
 class FeedViewController: UIViewController, UICollectionViewDelegate {
 
     let context: AppContext
@@ -34,7 +34,7 @@ class FeedViewController: UIViewController, UICollectionViewDelegate {
         configDataSource()
     }
 
-    /// Runs again whenever the rankings, visits, bookmarks, or follows it reads change
+    /// Runs again whenever the rankings, bookmarks, or follows it reads change
     override func updateProperties() {
         super.updateProperties()
         let userIDs = context.followingIDs.union([context.currentUserID])
@@ -101,11 +101,13 @@ class FeedViewController: UIViewController, UICollectionViewDelegate {
             context: context,
             onOpenUser: { [weak self] in self?.showProfile(of: $0, context: context) },
             onRank: { [weak self] item in
-                let summary = context.summary(for: item.restaurant, category: item.category)
-                self?.presentRateFlow(for: summary, context: context)
+                guard let place = item.place else { return }
+                self?.presentRateFlow(for: context.summary(for: place), context: context)
             },
-            onEdit: { [weak self] in self?.presentEditVisit($0, of: $1, context: context) },
-            onDelete: { [weak self] in self?.confirmDeleteVisit($0, of: $1, context: context) }
+            onEdit: { [weak self] in self?.presentEdit($0, context: context) },
+            onRemove: { [weak self] in self?.confirmRemoveRanking($0, context: context) },
+            onReport: { [weak self] in self?.presentReport($0, by: $1, context: context) },
+            onBlock: { [weak self] in self?.confirmBlock($0, context: context) }
         )
 
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) {
@@ -137,7 +139,11 @@ class FeedViewController: UIViewController, UICollectionViewDelegate {
         guard let id = dataSource.itemIdentifier(for: indexPath), let item = itemsByID[id] else {
             return
         }
-        showPlace(Place(item.restaurant, category: item.category), context: context)
+        if let place = item.place {
+            showPlace(place, context: context)
+        } else {
+            showProfile(of: item.user, context: context)
+        }
     }
 
 }

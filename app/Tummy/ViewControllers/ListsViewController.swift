@@ -54,6 +54,33 @@ class ListsViewController: UIViewController, UICollectionViewDelegate {
     override func updateProperties() {
         super.updateProperties()
         applySnapshot()
+        updateEmptyState()
+    }
+
+    /// Before you've ranked anything, your Been list offers ways to start
+    func updateEmptyState() {
+        guard isCurrentUser, filter.mode == .been,
+              !context.rankingStore.rankings.contains(where: { $0.userID == user.id }) else {
+            contentUnavailableConfiguration = nil
+            return
+        }
+        let context = context
+        contentUnavailableConfiguration = UIHostingConfiguration {
+            ContentUnavailableView {
+                Label("No Places Yet", systemImage: "fork.knife")
+            } description: {
+                Text("Rank a place you've been, or bring your rankings over from Beli.")
+            } actions: {
+                Button("Rank a Place") { [weak self] in
+                    (self?.tabBarController as? TabBarController)?.showAdd()
+                }
+                .buttonStyle(.glassProminent)
+                Button("Import from Beli") { [weak self] in
+                    self?.presentBeliImport(context: context)
+                }
+                .buttonStyle(.glass)
+            }
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -152,7 +179,7 @@ class ListsViewController: UIViewController, UICollectionViewDelegate {
         return UICollectionViewCompositionalLayout.list(using: configuration)
     }
 
-    /// Removing a ranking asks first, since its visits go with it. A bookmark goes right away.
+    /// Removing a ranking asks first, since its notes and photos go with it. A bookmark goes right away.
     func makeRemoveSwipeAction(for item: Item) -> UIContextualAction {
         let remove = UIContextualAction(style: .destructive, title: "Remove") {
             [weak self] _, _, completion in

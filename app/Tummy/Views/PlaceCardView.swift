@@ -32,9 +32,7 @@ struct PlaceCardView: View {
                 ScoreBadgeView(score: summary.score, bucket: summary.bucket)
                 HStack(spacing: 12) {
                     BookmarkButton(place: summary.place, context: context)
-                    Button("Rank", systemImage: "plus.circle", action: onRank)
-                        .labelStyle(.iconOnly)
-                        .tint(.primary)
+                    RankButton(place: summary.place, context: context, action: onRank)
                 }
                 .font(.title)
             }

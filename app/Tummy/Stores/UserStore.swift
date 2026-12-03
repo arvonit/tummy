@@ -25,6 +25,7 @@ protocol UserStore: AnyObject, Observable {
     var currentUserID: User.ID { get }
     var users: [User] { get }
     var follows: [Follow] { get }
+    var blocks: [Block] { get }
     /// When you last opened the activity inbox
     var activitySeenAt: Date { get }
 
@@ -35,9 +36,13 @@ protocol UserStore: AnyObject, Observable {
     func approveRequest(from id: User.ID) async throws
     func declineRequest(from id: User.ID) async throws
     func removeFollower(_ id: User.ID) async throws
-    /// Going public approves every pending request
-    func updateProfile(name: String, handle: String, isPrivate: Bool) async throws
+    /// Going public approves every pending request. A nil photo shows initials.
+    func updateProfile(name: String, handle: String, isPrivate: Bool, photo: Data?) async throws
     func markActivitySeen()
+    /// Removes follows in both directions, including requests
+    func block(_ id: User.ID) async throws
+    /// Follows stay removed
+    func unblock(_ id: User.ID) async throws
 }
 
 extension UserStore {
@@ -66,6 +71,21 @@ extension UserStore {
         follows.filter { $0.followeeID == id && $0.status == .pending }.map(\.followerID)
     }
 
+    /// True when either person blocked the other
+    func isBlocked(between first: User.ID, and second: User.ID) -> Bool {
+        blocks.contains {
+            ($0.blockerID == first && $0.blockedID == second)
+                || ($0.blockerID == second && $0.blockedID == first)
+        }
+    }
+
+    /// People you blocked, newest first
+    var blockedByMe: [User.ID] {
+        blocks.filter { $0.blockerID == currentUserID }
+            .sorted { $0.createdAt > $1.createdAt }
+            .map(\.blockedID)
+    }
+
 }
 
 /// Keeps the sample users and follows in memory
@@ -74,23 +94,26 @@ class SampleUserStore: UserStore {
     let currentUserID: User.ID
     private(set) var users: [User]
     private(set) var follows: [Follow]
+    private(set) var blocks: [Block]
     private(set) var activitySeenAt: Date
 
     init(
         currentUserID: User.ID = SampleData.users.currentUser.id,
         users: [User] = SampleData.users.all,
         follows: [Follow] = SampleData.users.follows,
+        blocks: [Block] = [],
         activitySeenAt: Date = SampleData.users.activitySeenAt
     ) {
         self.currentUserID = currentUserID
         self.users = users
         self.follows = follows
+        self.blocks = blocks
         self.activitySeenAt = activitySeenAt
     }
 
     func follow(_ id: User.ID) async throws {
         guard id != currentUserID, followStatus(from: currentUserID, to: id) == nil,
-              let followee = user(id) else { return }
+              !isBlocked(between: currentUserID, and: id), let followee = user(id) else { return }
         follows.append(Follow(
             followerID: currentUserID,
             followeeID: id,
@@ -118,7 +141,12 @@ class SampleUserStore: UserStore {
         follows.removeAll { $0.followerID == id && $0.followeeID == currentUserID }
     }
 
-    func updateProfile(name: String, handle: String, isPrivate: Bool) async throws {
+    func updateProfile(
+        name: String,
+        handle: String,
+        isPrivate: Bool,
+        photo: Data?
+    ) async throws {
         guard User.isValidHandle(handle) else { throw ProfileError.invalidHandle }
         let isTaken = users.contains {
             $0.id != currentUserID && $0.handle.lowercased() == handle.lowercased()
@@ -129,6 +157,7 @@ class SampleUserStore: UserStore {
         users[index].name = name
         users[index].handle = handle
         users[index].isPrivate = isPrivate
+        users[index].photo = photo
         if !isPrivate {
             for id in pendingRequests(to: currentUserID) {
                 try await approveRequest(from: id)
@@ -138,6 +167,21 @@ class SampleUserStore: UserStore {
 
     func markActivitySeen() {
         activitySeenAt = .now
+    }
+
+    func block(_ id: User.ID) async throws {
+        guard id != currentUserID, !blocks.contains(where: {
+            $0.blockerID == currentUserID && $0.blockedID == id
+        }) else { return }
+        follows.removeAll {
+            ($0.followerID == currentUserID && $0.followeeID == id)
+                || ($0.followerID == id && $0.followeeID == currentUserID)
+        }
+        blocks.append(Block(blockerID: currentUserID, blockedID: id, createdAt: .now))
+    }
+
+    func unblock(_ id: User.ID) async throws {
+        blocks.removeAll { $0.blockerID == currentUserID && $0.blockedID == id }
     }
 
     private func requestIndex(from id: User.ID) -> Int? {

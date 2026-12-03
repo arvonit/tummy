@@ -26,13 +26,9 @@ struct RankingStoreTests {
         )
     }
 
-    private func makeVisit() -> Visit {
-        Visit(id: UUID(), rankingID: UUID(), date: .now, createdAt: .now)
-    }
-
     /// A store with `names` in my liked restaurants, worst first
     private func makeStore(_ names: [String]) async throws -> SampleRankingStore {
-        let store = SampleRankingStore(rankings: [], visits: [])
+        let store = SampleRankingStore(rankings: [])
         for (position, name) in names.enumerated() {
             try await store.rank(
                 makeRestaurant(name),
@@ -40,7 +36,7 @@ struct RankingStoreTests {
                 bucket: .like,
                 at: position,
                 by: me,
-                visit: makeVisit()
+                details: RankingDetails()
             )
         }
         return store
@@ -62,13 +58,13 @@ struct RankingStoreTests {
             bucket: .like,
             at: 1,
             by: me,
-            visit: makeVisit()
+            details: RankingDetails()
         )
 
         #expect(namesWorstFirst(store) == ["A", "New", "B", "C"])
     }
 
-    @Test func reRankKeepsTheIDAndVisits() async throws {
+    @Test func reRankKeepsTheIDAndFirstDate() async throws {
         let store = try await makeStore(["A", "B", "C"])
         let original = store.rankings.first { $0.restaurant.name == "A" }!
 
@@ -78,12 +74,15 @@ struct RankingStoreTests {
             bucket: .like,
             at: 2,
             by: me,
-            visit: makeVisit()
+            details: RankingDetails(notes: "Even better")
         )
 
         #expect(moved.id == original.id)
+        #expect(moved.rankedAt == original.rankedAt)
+        #expect(moved.updatedAt > original.updatedAt)
+        #expect(moved.isReRanked)
+        #expect(moved.notes == "Even better")
         #expect(namesWorstFirst(store) == ["B", "C", "A"])
-        #expect(store.visits.count { $0.rankingID == original.id } == 2)
     }
 
     @Test func reRankIntoAnotherBucketClosesTheGap() async throws {
@@ -96,7 +95,7 @@ struct RankingStoreTests {
             bucket: .fine,
             at: 0,
             by: me,
-            visit: makeVisit()
+            details: RankingDetails()
         )
 
         #expect(namesWorstFirst(store) == ["A", "C"])
@@ -104,7 +103,7 @@ struct RankingStoreTests {
         #expect(namesWorstFirst(store, bucket: .fine) == ["B"])
     }
 
-    @Test func deleteClosesTheGapAndDropsVisits() async throws {
+    @Test func deleteClosesTheGap() async throws {
         let store = try await makeStore(["A", "B", "C"])
         let removed = store.rankings.first { $0.restaurant.name == "A" }!
 
@@ -112,7 +111,7 @@ struct RankingStoreTests {
 
         #expect(namesWorstFirst(store) == ["B", "C"])
         #expect(store.rankings.map(\.position).sorted() == [0, 1])
-        #expect(!store.visits.contains { $0.rankingID == removed.id })
+        #expect(!store.rankings.contains { $0.id == removed.id })
     }
 
     @Test func otherUsersListsAreUntouched() async throws {
@@ -123,28 +122,43 @@ struct RankingStoreTests {
             bucket: .like,
             at: 0,
             by: UUID(),
-            visit: makeVisit()
+            details: RankingDetails()
         )
 
         #expect(store.rankings.count == 2)
         #expect(store.rankings.allSatisfy { $0.position == 0 })
     }
 
-    @Test func updateAndDeleteVisits() async throws {
+    @Test func updateDetailsDoesNotMoveTheFeed() async throws {
         let store = try await makeStore(["A"])
         let ranking = store.rankings[0]
-        try await store.addVisit(
-            Visit(id: UUID(), rankingID: ranking.id, date: .now, createdAt: .now)
-        )
-        var first = store.visits[0]
 
-        first.notes = "Edited"
-        try await store.updateVisit(first)
-        #expect(store.visits.first { $0.id == first.id }?.notes == "Edited")
+        try await store.updateDetails(ranking.id, RankingDetails(notes: "Edited", dishes: ["Soup"]))
 
-        try await store.deleteVisit(first.id)
-        #expect(store.visits.count == 1)
-        #expect(store.visits[0].rankingID == ranking.id)
+        #expect(store.rankings[0].notes == "Edited")
+        #expect(store.rankings[0].dishes == ["Soup"])
+        #expect(store.rankings[0].updatedAt == ranking.updatedAt)
+    }
+
+    @Test func importAddsRankingsAsGiven() async throws {
+        let store = SampleRankingStore(rankings: [])
+        let imported = (0..<3).map { position in
+            Ranking(
+                id: UUID(),
+                userID: me,
+                restaurant: makeRestaurant("\(position)"),
+                category: .restaurant,
+                bucket: .like,
+                position: position,
+                rankedAt: .now,
+                updatedAt: .now,
+                importedAt: .now
+            )
+        }
+
+        try await store.importRankings(imported)
+
+        #expect(namesWorstFirst(store) == ["0", "1", "2"])
     }
 
 }

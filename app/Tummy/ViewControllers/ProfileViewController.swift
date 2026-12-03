@@ -48,7 +48,7 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
         configDataSource()
     }
 
-    /// Runs again whenever the rankings, visits, bookmarks, or follows it reads change
+    /// Runs again whenever the rankings, bookmarks, or follows it reads change
     override func updateProperties() {
         super.updateProperties()
         navigationItem.title = user.name
@@ -66,7 +66,41 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
                 image: UIImage(systemName: "gearshape"),
                 primaryAction: UIAction { [weak self] _ in self?.showSettings() }
             )
+        } else {
+            navigationItem.rightBarButtonItem = UIBarButtonItem(
+                title: "More",
+                image: UIImage(systemName: "ellipsis"),
+                menu: UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
+                    completion(self?.moreMenuItems() ?? [])
+                }])
+            )
         }
+    }
+
+    /// Report and Block or Unblock, built when the menu opens so it shows the current block
+    func moreMenuItems() -> [UIMenuElement] {
+        let user = user
+        let context = context
+        let report = UIAction(
+            title: "Report @\(user.handle)",
+            image: UIImage(systemName: "flag")
+        ) { [weak self] _ in
+            self?.presentReport(.user(user.id), by: user, context: context)
+        }
+        let block = if context.userStore.blockedByMe.contains(user.id) {
+            UIAction(title: "Unblock", image: UIImage(systemName: "hand.raised.slash")) { _ in
+                Task { try? await context.userStore.unblock(user.id) }
+            }
+        } else {
+            UIAction(
+                title: "Block @\(user.handle)",
+                image: UIImage(systemName: "hand.raised"),
+                attributes: .destructive
+            ) { [weak self] _ in
+                self?.confirmBlock(user, context: context)
+            }
+        }
+        return [report, block]
     }
 
     func configCollectionView() {
@@ -105,11 +139,13 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
             // Already on this person's profile
             onOpenUser: { _ in },
             onRank: { [weak self] item in
-                let summary = context.summary(for: item.restaurant, category: item.category)
-                self?.presentRateFlow(for: summary, context: context)
+                guard let place = item.place else { return }
+                self?.presentRateFlow(for: context.summary(for: place), context: context)
             },
-            onEdit: { [weak self] in self?.presentEditVisit($0, of: $1, context: context) },
-            onDelete: { [weak self] in self?.confirmDeleteVisit($0, of: $1, context: context) }
+            onEdit: { [weak self] in self?.presentEdit($0, context: context) },
+            onRemove: { [weak self] in self?.confirmRemoveRanking($0, context: context) },
+            onReport: { [weak self] in self?.presentReport($0, by: $1, context: context) },
+            onBlock: { [weak self] in self?.confirmBlock($0, context: context) }
         )
 
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) {
@@ -134,11 +170,12 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
     }
 
     func makeHeader() -> ProfileHeaderView {
+        let context = context
         let userStore = context.userStore
         let canSee = context.canSee(userID)
         let userID = userID
-        let followers = { userStore.followers(of: userID).compactMap(userStore.user) }
-        let following = { userStore.following(of: userID).compactMap(userStore.user) }
+        let followers = { context.unblocked(userStore.followers(of: userID)) }
+        let following = { context.unblocked(userStore.following(of: userID)) }
 
         var actions = ProfileHeaderView.Actions()
         if canSee {
@@ -168,8 +205,8 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
         return ProfileHeaderView(
             user: user,
             context: context,
-            followerCount: userStore.followers(of: userID).count,
-            followingCount: userStore.following(of: userID).count,
+            followerCount: followers().count,
+            followingCount: following().count,
             rankedCount: rankings.count,
             wantToTryCount: canSee ? context.bookmarks(of: userID).count : 0,
             isLocked: !canSee,
@@ -189,10 +226,21 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
     func showSettings() {
         let settings = UIHostingController(rootView: SettingsView(
             context: context,
+            onShowBlockedAccounts: { [weak self] in self?.showBlockedAccounts() },
+            // Settings covers this screen, so present from the navigation controller
+            onImportFromBeli: { [weak self, context] in
+                self?.navigationController?.presentBeliImport(context: context)
+            },
             onShowOldSearchMap: { [weak self] in self?.showOldSearchMap() }
         ))
         settings.navigationItem.largeTitleDisplayMode = .never
         navigationController?.pushViewController(settings, animated: true)
+    }
+
+    func showBlockedAccounts() {
+        let blocked = UIHostingController(rootView: BlockedAccountsView(context: context))
+        blocked.navigationItem.largeTitleDisplayMode = .never
+        navigationController?.pushViewController(blocked, animated: true)
     }
 
     /// The SwiftUI map the Add tab replaced, kept to compare with the UIKit one. It's a sheet
@@ -227,8 +275,8 @@ class ProfileViewController: UIViewController, UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
         guard case .feedItem(let id) = dataSource.itemIdentifier(for: indexPath),
-              let item = itemsByID[id] else { return }
-        showPlace(Place(item.restaurant, category: item.category), context: context)
+              let place = itemsByID[id]?.place else { return }
+        showPlace(place, context: context)
     }
 
 }

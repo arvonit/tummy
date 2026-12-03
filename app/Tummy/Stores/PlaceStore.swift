@@ -16,6 +16,8 @@ protocol PlaceStore {
     func search(_ query: String, in region: MKCoordinateRegion) async throws -> [Place]
     /// Apple's full details for a place, such as its phone number and website
     func mapItem(for id: Place.ID) async throws -> MKMapItem
+    /// Where a street address is, or nil if Apple can't find it
+    func coordinate(of address: String) async throws -> CLLocationCoordinate2D?
 }
 
 /// Gets places straight from Apple Maps
@@ -52,6 +54,11 @@ class MapKitPlaceStore: PlaceStore {
             throw MKError(.placemarkNotFound)
         }
         return try await MKMapItemRequest(mapItemIdentifier: identifier).mapItem
+    }
+
+    func coordinate(of address: String) async throws -> CLLocationCoordinate2D? {
+        guard let request = MKGeocodingRequest(addressString: address) else { return nil }
+        return try await request.mapItems.first?.location.coordinate
     }
 
 }

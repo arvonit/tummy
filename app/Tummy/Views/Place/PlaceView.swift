@@ -8,7 +8,7 @@
 import MapKit
 import SwiftUI
 
-/// The Place screen: a map header, the name and scores, details, quick actions, your visits,
+/// The Place screen: a map header, the name and scores, details, quick actions, your notes,
 /// and which friends went or want to go
 struct PlaceView: View {
 
@@ -16,8 +16,8 @@ struct PlaceView: View {
     struct Actions {
         var onRank: (PlaceSummary) -> Void
         var onOpenUser: (User) -> Void
-        var onEditVisit: (Visit, ScoredRanking) -> Void
-        var onDeleteVisit: (Visit, ScoredRanking) -> Void
+        var onEdit: (ScoredRanking) -> Void
+        var onReport: (ReportTarget, User) -> Void
         var onRemoveRanking: (ScoredRanking) -> Void
     }
 
@@ -44,10 +44,8 @@ struct PlaceView: View {
                                 .font(.largeTitle.bold())
                                 .fontDesign(.serif)
                             Spacer()
-                            Button("Rank", systemImage: "plus.circle") { actions.onRank(summary) }
-                                .labelStyle(.iconOnly)
+                            RankButton(place: place, context: context) { actions.onRank(summary) }
                                 .font(.largeTitle)
-                                .tint(.primary)
                         }
 
                         VStack(alignment: .leading, spacing: 4) {
@@ -66,7 +64,7 @@ struct PlaceView: View {
                     }
 
                     if let ranking = summary.ranking {
-                        yourVisits(ranking)
+                        yourNotes(ranking.ranking)
                     }
                     friendsWhoWent
                     friendsWhoWantToGo
@@ -84,6 +82,7 @@ struct PlaceView: View {
             if let ranking = summary.ranking {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("More", systemImage: "ellipsis") {
+                        Button("Edit", systemImage: "pencil") { actions.onEdit(ranking) }
                         Button("Remove from My Lists", systemImage: "trash", role: .destructive) {
                             actions.onRemoveRanking(ranking)
                         }
@@ -138,36 +137,19 @@ struct PlaceView: View {
         .buttonStyle(.glass)
     }
 
-    private func yourVisits(_ ranking: ScoredRanking) -> some View {
-        section("Your Visits") {
-            ForEach(context.visits(of: ranking.id)) { visit in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(visit.date.formatted(date: .long, time: .omitted))
-                            .font(.subheadline.bold())
-                        Spacer()
-                        Menu("More", systemImage: "ellipsis") {
-                            Button("Edit Visit", systemImage: "pencil") {
-                                actions.onEditVisit(visit, ranking)
-                            }
-                            Button("Delete Visit", systemImage: "trash", role: .destructive) {
-                                actions.onDeleteVisit(visit, ranking)
-                            }
-                        }
-                        .labelStyle(.iconOnly)
-                        .tint(.primary)
-                    }
-                    if !visit.photos.isEmpty {
-                        PhotoStripView(photos: visit.photos, side: 96)
-                    }
-                    if !visit.notes.isEmpty {
-                        Text(visit.notes)
-                    }
-                    if !visit.dishes.isEmpty {
-                        Text("\(Text("Dishes:").bold()) \(visit.dishes.joined(separator: ", "))")
-                    }
+    @ViewBuilder
+    private func yourNotes(_ ranking: Ranking) -> some View {
+        if !ranking.photos.isEmpty || !ranking.notes.isEmpty || !ranking.dishes.isEmpty {
+            section("Your Notes") {
+                if !ranking.photos.isEmpty {
+                    PhotoStripView(photos: ranking.photos, side: 96)
                 }
-                Divider()
+                if !ranking.notes.isEmpty {
+                    Text(ranking.notes)
+                }
+                if !ranking.dishes.isEmpty {
+                    Text("\(Text("Dishes:").bold()) \(ranking.dishes.joined(separator: ", "))")
+                }
             }
         }
     }
@@ -183,6 +165,11 @@ struct PlaceView: View {
                             friendRow(user, ranking: ranking)
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Report Post", systemImage: "exclamationmark.bubble") {
+                                actions.onReport(.ranking(ranking.id), user)
+                            }
+                        }
                     }
                 }
             }
@@ -195,8 +182,8 @@ struct PlaceView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(user.name)
                     .font(.body.bold())
-                if let notes = context.latestVisit(of: ranking.id)?.notes, !notes.isEmpty {
-                    Text(notes)
+                if !ranking.ranking.notes.isEmpty {
+                    Text(ranking.ranking.notes)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
@@ -252,8 +239,8 @@ struct PlaceView: View {
             actions: PlaceView.Actions(
                 onRank: { _ in },
                 onOpenUser: { _ in },
-                onEditVisit: { _, _ in },
-                onDeleteVisit: { _, _ in },
+                onEdit: { _ in },
+                onReport: { _, _ in },
                 onRemoveRanking: { _ in }
             )
         )

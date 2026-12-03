@@ -36,7 +36,7 @@ struct ActivityCellView: View {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     message
-                    Text(Visit.relativeDay(item.date))
+                    Text(item.date.relativeDayText)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

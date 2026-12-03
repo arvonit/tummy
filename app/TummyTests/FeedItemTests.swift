@@ -15,43 +15,13 @@ struct FeedItemTests {
     let friend = User(id: UUID(), name: "Friend", handle: "friend", memberSince: .now)
     let stranger = User(id: UUID(), name: "Stranger", handle: "stranger", memberSince: .now)
 
-    private func makeRanking(for user: User) -> Ranking {
-        Ranking(
-            id: UUID(),
-            userID: user.id,
-            restaurant: Restaurant(
-                id: UUID(),
-                mapItemID: user.handle,
-                name: "\(user.name)'s place",
-                cuisine: nil,
-                neighborhood: "",
-                latitude: 0,
-                longitude: 0
-            ),
-            category: .restaurant,
-            bucket: .like,
-            position: 0
-        )
-    }
-
-    private func makeVisit(_ ranking: Ranking, daysAgo: Int) -> Visit {
-        let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: .now)!
-        return Visit(id: UUID(), rankingID: ranking.id, date: date, createdAt: date)
-    }
-
     @Test func showsOnlyChosenUsersNewestFirst() {
-        let mine = makeRanking(for: me)
-        let friends = makeRanking(for: friend)
-        let strangers = makeRanking(for: stranger)
-        let visits = [
-            makeVisit(mine, daysAgo: 3),
-            makeVisit(friends, daysAgo: 1),
-            makeVisit(strangers, daysAgo: 0),
-        ]
-
         let items = FeedItem.items(
-            rankings: [mine, friends, strangers],
-            visits: visits,
+            rankings: [
+                TestFixtures.makeRanking("a", by: me, daysAgo: 3),
+                TestFixtures.makeRanking("b", by: friend, daysAgo: 1),
+                TestFixtures.makeRanking("c", by: stranger, daysAgo: 0),
+            ],
             users: [me, friend, stranger],
             showing: [me.id, friend.id]
         )
@@ -59,34 +29,57 @@ struct FeedItemTests {
         #expect(items.map(\.user.handle) == ["friend", "me"])
     }
 
-    @Test func firstVisitIsRankedAndLaterOnesAreRevisits() {
-        let ranking = makeRanking(for: me)
-        let first = makeVisit(ranking, daysAgo: 5)
-        let second = makeVisit(ranking, daysAgo: 1)
-
+    @Test func reRankingMovesTheItemUp() {
         let items = FeedItem.items(
-            rankings: [ranking],
-            visits: [second, first],
+            rankings: [
+                TestFixtures.makeRanking("a", by: me, daysAgo: 10, updatedDaysAgo: 1),
+                TestFixtures.makeRanking("b", by: me, daysAgo: 5),
+            ],
             users: [me],
             showing: [me.id]
         )
 
-        #expect(items.map(\.verb) == ["revisited", "ranked"])
+        #expect(items.map(\.verb) == ["re-ranked", "ranked"])
+        #expect(items.map(\.restaurant?.mapItemID) == ["a", "b"])
     }
 
     @Test func bookmarksMergeByDate() {
-        let ranking = makeRanking(for: me)
-        let bookmark = TestFixtures.makeBookmark("saved", by: friend, daysAgo: 2)
-
         let items = FeedItem.items(
-            rankings: [ranking],
-            visits: [makeVisit(ranking, daysAgo: 1), makeVisit(ranking, daysAgo: 5)],
-            bookmarks: [bookmark, TestFixtures.makeBookmark("other", by: stranger, daysAgo: 0)],
+            rankings: [
+                TestFixtures.makeRanking("a", by: me, daysAgo: 5, updatedDaysAgo: 1),
+                TestFixtures.makeRanking("b", by: me, daysAgo: 4),
+            ],
+            bookmarks: [
+                TestFixtures.makeBookmark("saved", by: friend, daysAgo: 2),
+                TestFixtures.makeBookmark("other", by: stranger, daysAgo: 0),
+            ],
             users: [me, friend, stranger],
             showing: [me.id, friend.id]
         )
 
-        #expect(items.map(\.verb) == ["revisited", "bookmarked", "ranked"])
+        #expect(items.map(\.verb) == ["re-ranked", "bookmarked", "ranked"])
+    }
+
+    @Test func importsCollapseUntilReRanked() {
+        let items = FeedItem.items(
+            rankings: [
+                TestFixtures.makeRanking("a", by: me, daysAgo: 300, importedDaysAgo: 3),
+                TestFixtures.makeRanking("b", by: me, daysAgo: 200, importedDaysAgo: 3),
+                TestFixtures.makeRanking(
+                    "c", by: me, daysAgo: 100, updatedDaysAgo: 1, importedDaysAgo: 3
+                ),
+                TestFixtures.makeRanking("d", by: me, daysAgo: 2),
+            ],
+            users: [me],
+            showing: [me.id]
+        )
+
+        #expect(items.map(\.verb) == ["re-ranked", "ranked", "imported"])
+        guard case .imported(let count, _) = items.last?.kind else {
+            Issue.record("Expected the import summary last")
+            return
+        }
+        #expect(count == 3)
     }
 
 }

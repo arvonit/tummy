@@ -8,16 +8,15 @@
 import Foundation
 import Observation
 
-/// Where screens get rankings and visits from. Screens only see this protocol, so the sample
-/// store can be swapped for a Supabase or API-backed one without touching UI code. It's
-/// `Observable`, so screens that read `rankings` or `visits` redraw when they change.
+/// Where screens get rankings from. Screens only see this protocol, so the sample store can be
+/// swapped for a Supabase or API-backed one without touching UI code. It's `Observable`, so
+/// screens that read `rankings` redraw when they change.
 protocol RankingStore: AnyObject, Observable {
     /// Every user's rankings. Filter by `userID` for one person's lists.
     var rankings: [Ranking] { get }
-    var visits: [Visit] { get }
 
-    /// Puts `restaurant` at `position` in the user's list, moving it there if it's already
-    /// ranked, and logs `visit` against it
+    /// Puts `restaurant` at `position` in the user's list with `details`. Re-ranking a place
+    /// keeps its ID and first-ranked date and moves it to the top of the Feed.
     @discardableResult
     func rank(
         _ restaurant: Restaurant,
@@ -25,14 +24,13 @@ protocol RankingStore: AnyObject, Observable {
         bucket: Bucket,
         at position: Int,
         by userID: User.ID,
-        visit: Visit
+        details: RankingDetails
     ) async throws -> Ranking
 
-    func addVisit(_ visit: Visit) async throws
-    /// Replaces the visit with the same ID
-    func updateVisit(_ visit: Visit) async throws
-    /// Deletes one visit. A ranking's only visit goes with the ranking, through `delete`.
-    func deleteVisit(_ id: Visit.ID) async throws
+    /// Changes notes, dishes, and photos without moving the ranking in the Feed
+    func updateDetails(_ id: Ranking.ID, _ details: RankingDetails) async throws
+    /// Adds a Beli import to an account with no rankings
+    func importRankings(_ imported: [Ranking]) async throws
     func delete(_ id: Ranking.ID) async throws
 }
 
@@ -40,11 +38,9 @@ protocol RankingStore: AnyObject, Observable {
 @Observable
 class SampleRankingStore: RankingStore {
     private(set) var rankings: [Ranking]
-    private(set) var visits: [Visit]
 
-    init(rankings: [Ranking] = SampleData.rankings, visits: [Visit] = SampleData.visits) {
+    init(rankings: [Ranking] = SampleData.rankings) {
         self.rankings = rankings
-        self.visits = visits
     }
 
     func rank(
@@ -53,7 +49,7 @@ class SampleRankingStore: RankingStore {
         bucket: Bucket,
         at position: Int,
         by userID: User.ID,
-        visit: Visit
+        details: RankingDetails
     ) async throws -> Ranking {
         let existing = rankings.first {
             $0.userID == userID && $0.restaurant.mapItemID == restaurant.mapItemID
@@ -69,45 +65,39 @@ class SampleRankingStore: RankingStore {
             rankings[index].position += 1
         }
 
-        // Keeping the ID keeps earlier visits attached when re-ranking
+        let now = Date.now
         let ranking = Ranking(
             id: existing?.id ?? UUID(),
             userID: userID,
             restaurant: restaurant,
             category: category,
             bucket: bucket,
-            position: position
+            position: position,
+            notes: details.notes,
+            dishes: details.dishes,
+            photos: details.photos,
+            rankedAt: existing?.rankedAt ?? now,
+            updatedAt: now,
+            importedAt: existing?.importedAt
         )
         rankings.append(ranking)
-
-        var visit = visit
-        visit.rankingID = ranking.id
-        visits.append(visit)
         return ranking
     }
 
-    func addVisit(_ visit: Visit) async throws {
-        visits.append(visit)
+    func updateDetails(_ id: Ranking.ID, _ details: RankingDetails) async throws {
+        guard let index = rankings.firstIndex(where: { $0.id == id }) else { return }
+        rankings[index].details = details
     }
 
-    func updateVisit(_ visit: Visit) async throws {
-        guard let index = visits.firstIndex(where: { $0.id == visit.id }) else { return }
-        visits[index] = visit
-    }
-
-    func deleteVisit(_ id: Visit.ID) async throws {
-        guard let visit = visits.first(where: { $0.id == id }) else { return }
-        assert(
-            visits.contains { $0.rankingID == visit.rankingID && $0.id != id },
-            "Delete the ranking instead of its only visit"
-        )
-        visits.removeAll { $0.id == id }
+    func importRankings(_ imported: [Ranking]) async throws {
+        guard let userID = imported.first?.userID else { return }
+        precondition(!rankings.contains { $0.userID == userID }, "Beli import needs an empty account")
+        rankings += imported
     }
 
     func delete(_ id: Ranking.ID) async throws {
         guard let removed = rankings.first(where: { $0.id == id }) else { return }
         removeFromList(removed)
-        visits.removeAll { $0.rankingID == id }
     }
 
     /// Removes a ranking and closes the gap, so positions in its list stay 0..<count

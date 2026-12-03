@@ -43,7 +43,7 @@ struct SuggestionTests {
         recents: RecentSearchStore? = nil
     ) -> AppContext {
         AppContext(
-            rankingStore: SampleRankingStore(rankings: rankings, visits: []),
+            rankingStore: SampleRankingStore(rankings: rankings),
             userStore: SampleUserStore(
                 currentUserID: me.id,
                 users: users ?? [me, maya, sam, fan, requester, ben, grace, requested, loner],
@@ -132,7 +132,9 @@ struct SuggestionTests {
             ),
             category: .restaurant,
             bucket: .like,
-            position: 0
+            position: 0,
+            rankedAt: .now,
+            updatedAt: .now
         )
         let near = TestFixtures.makeRanking("near", by: maya)
         let fallback = (0..<6).map {

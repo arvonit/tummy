@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-/// A colored circle with the user's initials, until profiles have photos
+/// The user's photo in a circle, or their initials on a color when they have none
 struct AvatarView: View {
     let user: User
     var diameter: CGFloat = 48
@@ -20,12 +20,23 @@ struct AvatarView: View {
     }
 
     var body: some View {
-        Text(user.initials)
-            .font(.system(size: diameter * 0.38, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: diameter, height: diameter)
-            .background(color.gradient, in: .circle)
-            .accessibilityLabel(user.name)
+        Group {
+            if let photo = user.photo, let image = UIImage(data: photo) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: diameter, height: diameter)
+                    .clipShape(.circle)
+            } else {
+                Text(user.initials)
+                    .font(.system(size: diameter * 0.38, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: diameter, height: diameter)
+                    .background(color.gradient, in: .circle)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(user.name)
     }
 }
 

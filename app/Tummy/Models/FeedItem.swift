@@ -7,74 +7,83 @@
 
 import Foundation
 
-/// A visit or bookmark as the Feed and Profile show it. Feed items aren't stored: they're built
-/// from visits and bookmarks, so scores are always current.
+/// A ranking, bookmark, or Beli import as the Feed and Profile show it. Feed items aren't stored:
+/// they're built from rankings and bookmarks, so scores are always current.
 nonisolated struct FeedItem: Identifiable, Hashable {
 
     enum Kind: Hashable {
-        case visit(ScoredRanking, Visit, isFirst: Bool)
+        case ranking(ScoredRanking)
         case bookmark(Bookmark)
+        case imported(count: Int, date: Date)
     }
 
     let user: User
     let kind: Kind
 
-    var id: UUID {
+    var id: String {
         switch kind {
-        case .visit(_, let visit, _): visit.id
-        case .bookmark(let bookmark): bookmark.id
+        case .ranking(let ranking): "ranking-\(ranking.id)"
+        case .bookmark(let bookmark): "bookmark-\(bookmark.id)"
+        case .imported: "import-\(user.id)"
         }
     }
 
-    var restaurant: Restaurant {
+    var restaurant: Restaurant? {
         switch kind {
-        case .visit(let ranking, _, _): ranking.restaurant
+        case .ranking(let ranking): ranking.restaurant
         case .bookmark(let bookmark): bookmark.restaurant
+        case .imported: nil
         }
     }
 
-    var category: PlaceCategory {
+    var category: PlaceCategory? {
         switch kind {
-        case .visit(let ranking, _, _): ranking.category
+        case .ranking(let ranking): ranking.category
         case .bookmark(let bookmark): bookmark.category
+        case .imported: nil
         }
     }
 
     var verb: String {
         switch kind {
-        case .visit(_, _, let isFirst): isFirst ? "ranked" : "revisited"
+        case .ranking(let ranking): ranking.ranking.isReRanked ? "re-ranked" : "ranked"
         case .bookmark: "bookmarked"
+        case .imported: "imported"
         }
     }
 
-    /// When it happened, for ordering: the visit's day or when the bookmark was saved
-    var sortKey: (Date, Date) {
+    /// When it happened: the latest ranking, when the bookmark was saved, or the import
+    var date: Date {
         switch kind {
-        case .visit(_, let visit, _): (visit.date, visit.createdAt)
-        case .bookmark(let bookmark): (bookmark.createdAt, bookmark.createdAt)
+        case .ranking(let ranking): ranking.ranking.updatedAt
+        case .bookmark(let bookmark): bookmark.createdAt
+        case .imported(_, let date): date
         }
     }
 
-    /// Visits and bookmarks by `userIDs`, newest first
+    /// Rankings, bookmarks, and imports by `userIDs`, newest first. Imported rankings collapse
+    /// into one item per person until they're re-ranked.
     static func items(
         rankings: [Ranking],
-        visits: [Visit],
         bookmarks: [Bookmark] = [],
         users: [User],
         showing userIDs: Set<User.ID>
     ) -> [FeedItem] {
         let usersByID = Dictionary(uniqueKeysWithValues: users.map { ($0.id, $0) })
-        let rankingsByID = Dictionary(
-            uniqueKeysWithValues: ScoreCurve.scored(rankings).map { ($0.id, $0) }
-        )
-        let firstVisitIDs = Visit.firstVisitIDs(visits)
+        let scored = ScoreCurve.scored(rankings).filter { userIDs.contains($0.ranking.userID) }
 
-        let visitItems = visits.compactMap { visit -> FeedItem? in
-            guard let ranking = rankingsByID[visit.rankingID],
-                  userIDs.contains(ranking.ranking.userID),
+        let rankingItems = scored.compactMap { ranking -> FeedItem? in
+            guard ranking.ranking.isInFeed,
                   let user = usersByID[ranking.ranking.userID] else { return nil }
-            let isFirst = firstVisitIDs.contains(visit.id)
-            return FeedItem(user: user, kind: .visit(ranking, visit, isFirst: isFirst))
+            return FeedItem(user: user, kind: .ranking(ranking))
+        }
+        let importItems = Dictionary(
+            grouping: scored.filter { $0.ranking.importedAt != nil },
+            by: \.ranking.userID
+        ).compactMap { userID, imported -> FeedItem? in
+            guard let user = usersByID[userID],
+                  let date = imported.compactMap(\.ranking.importedAt).max() else { return nil }
+            return FeedItem(user: user, kind: .imported(count: imported.count, date: date))
         }
         let bookmarkItems = bookmarks.compactMap { bookmark -> FeedItem? in
             guard userIDs.contains(bookmark.userID),
@@ -82,7 +91,15 @@ nonisolated struct FeedItem: Identifiable, Hashable {
             return FeedItem(user: user, kind: .bookmark(bookmark))
         }
 
-        return (visitItems + bookmarkItems).sorted { $0.sortKey > $1.sortKey }
+        return (rankingItems + importItems + bookmarkItems).sorted { $0.date > $1.date }
     }
 
+}
+
+extension FeedItem {
+    /// The place the item is about. An import summary has none.
+    var place: Place? {
+        guard let restaurant, let category else { return nil }
+        return Place(restaurant, category: category)
+    }
 }

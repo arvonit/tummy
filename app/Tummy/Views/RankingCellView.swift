@@ -66,7 +66,9 @@ struct RankingCellView: View {
         restaurant: restaurant,
         category: .restaurant,
         bucket: .like,
-        position: 0
+        position: 0,
+        rankedAt: .now,
+        updatedAt: .now
     )
     let scored = ScoreCurve.scored([ranking])[0]
 

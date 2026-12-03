@@ -74,14 +74,14 @@ struct UserStoreTests {
             follows: [TestFixtures.makeFollow(requester, me, status: .pending)],
             isPrivate: true
         )
-        try await store.updateProfile(name: "Me", handle: "myhandle", isPrivate: false)
+        try await store.updateProfile(name: "Me", handle: "myhandle", isPrivate: false, photo: nil)
         #expect(store.followers(of: me.id) == [requester.id])
         #expect(!store.currentUser.isPrivate)
     }
 
     @Test func goingPrivateKeepsFollowers() async throws {
         let store = makeStore(follows: [TestFixtures.makeFollow(publicUser, me)])
-        try await store.updateProfile(name: "Me", handle: "myhandle", isPrivate: true)
+        try await store.updateProfile(name: "Me", handle: "myhandle", isPrivate: true, photo: nil)
         #expect(store.followers(of: me.id) == [publicUser.id])
     }
 
@@ -93,14 +93,56 @@ struct UserStoreTests {
 
         let store = makeStore()
         await #expect(throws: ProfileError.handleTaken) {
-            try await store.updateProfile(name: "Me", handle: "PUBLIC", isPrivate: false)
+            try await store.updateProfile(
+                name: "Me",
+                handle: "PUBLIC",
+                isPrivate: false,
+                photo: nil
+            )
         }
         await #expect(throws: ProfileError.invalidHandle) {
-            try await store.updateProfile(name: "Me", handle: "x", isPrivate: false)
+            try await store.updateProfile(name: "Me", handle: "x", isPrivate: false, photo: nil)
         }
-        try await store.updateProfile(name: "New Name", handle: "new.handle", isPrivate: false)
+        try await store.updateProfile(
+            name: "New Name",
+            handle: "new.handle",
+            isPrivate: false,
+            photo: nil
+        )
         #expect(store.currentUser.handle == "new.handle")
         #expect(store.currentUser.name == "New Name")
+    }
+
+    @Test func photoSavesAndClears() async throws {
+        let store = makeStore()
+        let photo = Data([1, 2, 3])
+
+        try await store.updateProfile(name: "Me", handle: "myhandle", isPrivate: false, photo: photo)
+        #expect(store.currentUser.photo == photo)
+
+        try await store.updateProfile(name: "Me", handle: "myhandle", isPrivate: false, photo: nil)
+        #expect(store.currentUser.photo == nil)
+    }
+
+    @Test func blockRemovesFollowsBothWaysAndUnblockDoesNotRestoreThem() async throws {
+        let store = makeStore(follows: [
+            TestFixtures.makeFollow(me, publicUser),
+            TestFixtures.makeFollow(publicUser, me),
+            TestFixtures.makeFollow(me, privateUser, status: .pending),
+        ])
+
+        try await store.block(publicUser.id)
+        try await store.block(privateUser.id)
+        #expect(store.follows.isEmpty)
+        #expect(store.isBlocked(between: publicUser.id, and: me.id))
+        #expect(store.blockedByMe.count == 2)
+
+        try await store.follow(publicUser.id)
+        #expect(store.follows.isEmpty)
+
+        try await store.unblock(publicUser.id)
+        #expect(!store.isBlocked(between: me.id, and: publicUser.id))
+        #expect(store.follows.isEmpty)
     }
 
 }

@@ -19,14 +19,12 @@ struct ActivityItemTests {
     private func items(
         follows: [Follow] = [],
         rankings: [Ranking] = [],
-        visits: [Visit] = [],
         bookmarks: [Bookmark] = []
     ) -> (requests: [ActivityItem], activity: [ActivityItem]) {
         ActivityItem.items(
             for: me.id,
             follows: follows,
             rankings: rankings,
-            visits: visits,
             bookmarks: bookmarks,
             users: [me, friend, hidden, requester],
             visible: [me.id, friend.id, requester.id]
@@ -45,19 +43,13 @@ struct ActivityItemTests {
     }
 
     @Test func rankingAfterYoursCountsButBeforeDoesNot() {
-        let mine = TestFixtures.makeRanking("a", by: me)
-        let theirsLater = TestFixtures.makeRanking("a", by: friend)
-        let mineToo = TestFixtures.makeRanking("b", by: me)
-        let theirsEarlier = TestFixtures.makeRanking("b", by: friend)
+        let mine = TestFixtures.makeRanking("a", by: me, daysAgo: 10)
+        let theirsLater = TestFixtures.makeRanking("a", by: friend, daysAgo: 2)
+        let mineToo = TestFixtures.makeRanking("b", by: me, daysAgo: 2)
+        let theirsEarlier = TestFixtures.makeRanking("b", by: friend, daysAgo: 10)
 
         let result = items(
-            rankings: [mine, theirsLater, mineToo, theirsEarlier],
-            visits: [
-                TestFixtures.makeVisit(mine, daysAgo: 10),
-                TestFixtures.makeVisit(theirsLater, daysAgo: 2),
-                TestFixtures.makeVisit(mineToo, daysAgo: 2),
-                TestFixtures.makeVisit(theirsEarlier, daysAgo: 10),
-            ]
+            rankings: [mine, theirsLater, mineToo, theirsEarlier]
         )
 
         #expect(result.activity.count == 1)
@@ -65,15 +57,11 @@ struct ActivityItemTests {
     }
 
     @Test func bookmarkItemsInBothDirections() {
-        let mine = TestFixtures.makeRanking("ranked", by: me)
-        let theirs = TestFixtures.makeRanking("saved", by: friend)
+        let mine = TestFixtures.makeRanking("ranked", by: me, daysAgo: 10)
+        let theirs = TestFixtures.makeRanking("saved", by: friend, daysAgo: 1)
 
         let result = items(
             rankings: [mine, theirs],
-            visits: [
-                TestFixtures.makeVisit(mine, daysAgo: 20),
-                TestFixtures.makeVisit(theirs, daysAgo: 1),
-            ],
             bookmarks: [
                 TestFixtures.makeBookmark("saved", by: me, daysAgo: 5),
                 TestFixtures.makeBookmark("ranked", by: friend, daysAgo: 3),
@@ -88,16 +76,25 @@ struct ActivityItemTests {
         }
     }
 
+    @Test func reRanksAndImportsDontCount() {
+        let mine = TestFixtures.makeRanking("a", by: me, daysAgo: 10)
+        let reRanked = TestFixtures.makeRanking("a", by: friend, daysAgo: 20, updatedDaysAgo: 1)
+        let imported = TestFixtures.makeRanking("b", by: friend, daysAgo: 1, importedDaysAgo: 1)
+
+        let result = items(
+            rankings: [mine, reRanked, imported],
+            bookmarks: [TestFixtures.makeBookmark("b", by: me, daysAgo: 5)]
+        )
+
+        #expect(result.activity.isEmpty)
+    }
+
     @Test func leavesOutYourselfAndPeopleYouCantSee() {
-        let mine = TestFixtures.makeRanking("a", by: me)
-        let hiddens = TestFixtures.makeRanking("a", by: hidden)
+        let mine = TestFixtures.makeRanking("a", by: me, daysAgo: 10)
+        let hiddens = TestFixtures.makeRanking("a", by: hidden, daysAgo: 1)
 
         let result = items(
             rankings: [mine, hiddens],
-            visits: [
-                TestFixtures.makeVisit(mine, daysAgo: 10),
-                TestFixtures.makeVisit(hiddens, daysAgo: 1),
-            ],
             bookmarks: [
                 TestFixtures.makeBookmark("a", by: me, daysAgo: 1),
                 TestFixtures.makeBookmark("a", by: hidden, daysAgo: 1),

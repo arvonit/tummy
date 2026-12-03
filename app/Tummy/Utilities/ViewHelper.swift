@@ -43,13 +43,16 @@ enum ViewHelper {
         }
     }
 
-    /// Feed and Activity cells. The edit and delete closures only fire for your own visits.
+    /// Feed and Profile cells. Edit and remove only fire for your own rankings, and report and
+    /// block only for other people's items.
     static func makeFeedCell(
         context: AppContext,
         onOpenUser: @escaping (User) -> Void,
         onRank: @escaping (FeedItem) -> Void,
-        onEdit: @escaping (Visit, ScoredRanking) -> Void,
-        onDelete: @escaping (Visit, ScoredRanking) -> Void
+        onEdit: @escaping (ScoredRanking) -> Void,
+        onRemove: @escaping (ScoredRanking) -> Void,
+        onReport: @escaping (ReportTarget, User) -> Void,
+        onBlock: @escaping (User) -> Void
     ) -> UICollectionView.CellRegistration<UICollectionViewListCell, FeedItem> {
         UICollectionView.CellRegistration<UICollectionViewListCell, FeedItem> {
             cell, indexPath, item in
@@ -60,7 +63,9 @@ enum ViewHelper {
                     onOpenUser: { onOpenUser(item.user) },
                     onRank: { onRank(item) },
                     onEdit: onEdit,
-                    onDelete: onDelete
+                    onRemove: onRemove,
+                    onReport: { onReport($0, item.user) },
+                    onBlock: { onBlock(item.user) }
                 )
             }
         }

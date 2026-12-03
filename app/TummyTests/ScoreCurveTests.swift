@@ -152,7 +152,9 @@ struct ScoreCurveTests {
             restaurant: restaurant,
             category: category,
             bucket: bucket,
-            position: position
+            position: position,
+            rankedAt: .now,
+            updatedAt: .now
         )
     }
 

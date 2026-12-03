@@ -38,7 +38,7 @@ extension AppContext {
         let hidden = recentSearchStore.hiddenSuggestions
         let requesters = Set(userStore.pendingRequests(to: me))
         var seen: Set<User.ID> = Set(userStore.users.map(\.id).filter {
-            $0 == me || hidden.contains($0) || requesters.contains($0)
+            $0 == me || hidden.contains($0) || requesters.contains($0) || isBlocked($0)
                 || userStore.followStatus(from: me, to: $0) != nil
         })
         var suggestions: [PersonSuggestion] = []
@@ -154,12 +154,13 @@ extension AppContext {
             .map { summary(for: $0) }
     }
 
-    /// Everyone but you whose name or @handle matches. A leading @ is ignored.
+    /// Everyone but you whose name or @handle matches, leaving out blocks. A leading @ is
+    /// ignored.
     func matchingPeople(for query: String) -> [User] {
         let text = query.trimmingCharacters(in: .whitespaces).trimmingPrefix("@")
         guard !text.isEmpty else { return [] }
         return userStore.users.filter {
-            $0.id != currentUserID
+            $0.id != currentUserID && !isBlocked($0.id)
                 && ($0.name.localizedStandardContains(text)
                     || $0.handle.localizedStandardContains(text))
         }

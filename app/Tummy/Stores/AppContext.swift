@@ -14,6 +14,7 @@ struct AppContext {
     var bookmarkStore: BookmarkStore = SampleBookmarkStore()
     var placeStore: PlaceStore = MapKitPlaceStore()
     var authStore: AuthStore = SampleAuthStore()
+    var moderationStore: ModerationStore = SampleModerationStore()
     var recentSearchStore: RecentSearchStore = UserDefaultsRecentSearchStore(
         userID: SampleData.users.currentUser.id
     )
@@ -22,12 +23,46 @@ struct AppContext {
     var currentUserID: User.ID { userStore.currentUserID }
 
     /// The one privacy rule: you see yourself, public accounts, and private accounts that
-    /// approved your follow. The backend enforces the same rule with row-level security.
+    /// approved your follow, unless either of you blocked the other. The backend enforces the
+    /// same rule with row-level security.
     func canSee(_ userID: User.ID) -> Bool {
         guard userID != currentUserID else { return true }
-        guard let user = userStore.user(userID) else { return false }
+        guard let user = userStore.user(userID), !isBlocked(userID) else { return false }
         return !user.isPrivate
             || userStore.followStatus(from: currentUserID, to: userID) == .accepted
+    }
+
+    /// True when you blocked them or they blocked you
+    func isBlocked(_ userID: User.ID) -> Bool {
+        userStore.isBlocked(between: currentUserID, and: userID)
+    }
+
+    /// Leaves out anyone you blocked or who blocked you, for follower lists and search
+    func unblocked(_ userIDs: [User.ID]) -> [User] {
+        userIDs.filter { !isBlocked($0) }.compactMap(userStore.user)
+    }
+
+    /// Rankings you reported, which stay hidden for you
+    var reportedRankingIDs: Set<Ranking.ID> {
+        Set(moderationStore.reports.compactMap { report in
+            guard report.reporterID == currentUserID,
+                  case .ranking(let id) = report.target else { return nil }
+            return id
+        })
+    }
+
+    /// Everyone's rankings except the ones you reported
+    private var visibleRankings: [Ranking] {
+        let reported = reportedRankingIDs
+        return rankingStore.rankings.filter { !reported.contains($0.id) }
+    }
+
+    func report(_ target: ReportTarget, reason: ReportReason) async {
+        do {
+            try await moderationStore.report(target, by: currentUserID, reason: reason)
+        } catch {
+            print("Failed to report: \(error)")
+        }
     }
 
     /// People you follow (accepted), whose activity fills your Feed and the Place screen
@@ -51,11 +86,10 @@ struct AppContext {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
-    /// Visits and bookmarks by `userIDs` that you're allowed to see, newest first
+    /// Rankings and bookmarks by `userIDs` that you're allowed to see, newest first
     func feedItems(showing userIDs: Set<User.ID>) -> [FeedItem] {
         FeedItem.items(
-            rankings: rankingStore.rankings,
-            visits: rankingStore.visits,
+            rankings: visibleRankings,
             bookmarks: bookmarkStore.bookmarks,
             users: userStore.users,
             showing: userIDs.filter(canSee)
@@ -67,7 +101,6 @@ struct AppContext {
             for: currentUserID,
             follows: userStore.follows,
             rankings: rankingStore.rankings,
-            visits: rankingStore.visits,
             bookmarks: bookmarkStore.bookmarks,
             users: userStore.users,
             visible: Set(userStore.users.map(\.id).filter(canSee))
@@ -99,6 +132,7 @@ struct AppContext {
     func friendRankings(for placeID: Place.ID) -> [ScoredRanking] {
         let friends = followingIDs.filter(canSee)
         return ScoreCurve.scored(rankingStore.rankings)
+            .filter { !reportedRankingIDs.contains($0.id) }
             .filter { friends.contains($0.ranking.userID) && $0.restaurant.mapItemID == placeID }
             .sorted { $0.score > $1.score }
     }
@@ -116,16 +150,6 @@ struct AppContext {
         return bookmarkStore.bookmarks.filter {
             friends.contains($0.userID) && $0.restaurant.mapItemID == placeID
         }
-    }
-
-    /// Visits to `rankingID`, newest first
-    func visits(of rankingID: Ranking.ID) -> [Visit] {
-        rankingStore.visits.filter { $0.rankingID == rankingID }.sorted(by: Visit.isOlder).reversed()
-    }
-
-    /// The latest visit of someone's ranking
-    func latestVisit(of rankingID: Ranking.ID) -> Visit? {
-        visits(of: rankingID).first
     }
 
     func myBookmark(for placeID: Place.ID) -> Bookmark? {

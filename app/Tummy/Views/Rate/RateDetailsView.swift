@@ -8,7 +8,8 @@
 import PhotosUI
 import SwiftUI
 
-/// The first step of the rate flow: which list, how it was, and the visit's details
+/// The first step of the rate flow: which list, how it was, and your notes, dishes, and photos.
+/// Editing shows only the notes, dishes, and photos.
 struct RateDetailsView: View {
     @Bindable var model: RateFlowModel
     let onClose: () -> Void
@@ -30,9 +31,6 @@ struct RateDetailsView: View {
 
                 Section("How was it?") {
                     bucketPicker
-                    if model.existing != nil && model.isSameList {
-                        Toggle("Re-rank", isOn: $model.reRank)
-                    }
                 }
             }
 
@@ -40,10 +38,9 @@ struct RateDetailsView: View {
                 notesRow
                 dishesRow
                 photosRow
-                dateRow
             }
         }
-        .navigationTitle(model.isEditing ? "Edit Visit" : model.place.name)
+        .navigationTitle(model.isEditing ? "Edit" : model.place.name)
         .navigationSubtitle(model.isEditing ? model.place.name : model.category.singularTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -62,7 +59,7 @@ struct RateDetailsView: View {
                     }
                 }
             } label: {
-                Text(model.isEditing ? "Save" : "Rank")
+                Text(model.isEditing ? "Save" : model.existing == nil ? "Rank" : "Re-rank")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
@@ -148,39 +145,6 @@ struct RateDetailsView: View {
         } icon: {
             Image(systemName: "camera")
         }
-    }
-
-    private var dateRow: some View {
-        Label {
-            VStack(alignment: .leading) {
-                DatePicker(
-                    "Visit date",
-                    selection: $model.visitDate,
-                    in: ...Date.now,
-                    displayedComponents: .date
-                )
-                HStack {
-                    ForEach(0..<3) { daysAgo in
-                        dateChip(daysAgo: daysAgo)
-                    }
-                }
-            }
-        } icon: {
-            Image(systemName: "calendar")
-        }
-    }
-
-    private func dateChip(daysAgo: Int) -> some View {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        let date = calendar.date(byAdding: .day, value: -daysAgo, to: today)!
-        let title = ["Today", "Yesterday", "2 days ago"][daysAgo]
-        let isSelected = calendar.isDate(model.visitDate, inSameDayAs: date)
-
-        return Button(title) { model.visitDate = date }
-            .buttonStyle(.bordered)
-            .tint(isSelected ? .accentColor : .secondary)
-            .font(.subheadline)
     }
 
     /// Removable capsules, scrolling sideways when there are many

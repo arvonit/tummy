@@ -10,11 +10,9 @@ import Foundation
 enum SampleData {
 
     static let users = loadUsers()
-    /// Rankings and visits decoded from sample_rankings.json. The JSON lists places best first
-    /// within each user's category and bucket, so positions are assigned in reverse (0 = worst).
-    static var rankings: [Ranking] { loaded.rankings }
-    static var visits: [Visit] { loaded.visits }
-    private static let loaded = loadRankings()
+    /// Rankings decoded from sample_rankings.json. The JSON lists places best first within each
+    /// user's category and bucket, so positions are assigned in reverse (0 = worst).
+    static let rankings = loadRankings()
     /// Bookmarks decoded from sample_bookmarks.json, which point at places in the sample rankings
     static let bookmarks = loadBookmarks()
 
@@ -69,12 +67,6 @@ enum SampleData {
     }
 
     private nonisolated struct RankingEntry: Decodable {
-        struct VisitEntry: Decodable {
-            let daysAgo: Int
-            let notes: String?
-            let dishes: [String]?
-        }
-
         let user: String
         let name: String
         let cuisine: String
@@ -84,7 +76,11 @@ enum SampleData {
         let latitude: Double
         let longitude: Double
         let bucket: Bucket
-        let visits: [VisitEntry]?
+        let daysAgo: Int?
+        /// Set on rankings that were re-ranked after `daysAgo`
+        let updatedDaysAgo: Int?
+        let notes: String?
+        let dishes: [String]?
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, from resource: String) -> T {
@@ -154,23 +150,24 @@ enum SampleData {
         }
     }
 
-    private static func loadRankings() -> (rankings: [Ranking], visits: [Visit]) {
+    private static func loadRankings() -> [Ranking] {
         let entries = decode([RankingEntry].self, from: "sample_rankings")
         let userIDsByHandle = Dictionary(uniqueKeysWithValues: users.all.map { ($0.handle, $0.id) })
         // Every user's ranking of a place shares one restaurant, like the backend's table
         var restaurantIDs: [String: UUID] = [:]
-        var rankings: [Ranking] = []
-        var visits: [Visit] = []
 
-        for (index, entry) in entries.enumerated() {
+        return entries.enumerated().map { index, entry in
             let listEntries = entries.filter {
                 $0.user == entry.user && $0.category == entry.category && $0.bucket == entry.bucket
             }
             let indexInList = listEntries.firstIndex { $0.mapItemID == entry.mapItemID }!
             let restaurantID = restaurantIDs[entry.mapItemID, default: UUID()]
             restaurantIDs[entry.mapItemID] = restaurantID
+            // Entries without a date are spread over the past 6 weeks. 11 shares no factor with
+            // 42, so neighboring entries land on different days.
+            let rankedAt = day(entry.daysAgo ?? index * 11 % 42 + 3)
 
-            let ranking = Ranking(
+            return Ranking(
                 id: UUID(),
                 userID: userIDsByHandle[entry.user]!,
                 restaurant: Restaurant(
@@ -184,28 +181,13 @@ enum SampleData {
                 ),
                 category: entry.category,
                 bucket: entry.bucket,
-                position: listEntries.count - 1 - indexInList
+                position: listEntries.count - 1 - indexInList,
+                notes: entry.notes ?? "",
+                dishes: entry.dishes ?? [],
+                rankedAt: rankedAt,
+                updatedAt: entry.updatedDaysAgo.map(day) ?? rankedAt
             )
-            rankings.append(ranking)
-
-            // Entries without visits get one, spread over the past 6 weeks. 11 shares no factor
-            // with 42, so neighboring entries land on different days.
-            let visitEntries = entry.visits
-                ?? [.init(daysAgo: index * 11 % 42 + 3, notes: nil, dishes: nil)]
-            visits += visitEntries.map { visitEntry in
-                let date = day(visitEntry.daysAgo)
-                return Visit(
-                    id: UUID(),
-                    rankingID: ranking.id,
-                    date: date,
-                    createdAt: date,
-                    notes: visitEntry.notes ?? "",
-                    dishes: visitEntry.dishes ?? []
-                )
-            }
         }
-
-        return (rankings, visits)
     }
 
 }

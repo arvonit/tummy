@@ -8,8 +8,8 @@
 import SwiftUI
 import UIKit
 
-/// The + tab: a Places map and a People search, sharing the system search field that replaces
-/// the tab bar
+/// What the + opens: a Places map and a People search sharing one search field at the bottom.
+/// It zooms out of the + and closes with the X or a drag down from the top.
 class AddViewController: UIViewController {
 
     let model: AddSearchModel
@@ -18,13 +18,13 @@ class AddViewController: UIViewController {
     let searchController = UISearchController(searchResultsController: nil)
     let modeControl = UISegmentedControl(items: ["Places", "People"])
     let modeBackground = UIVisualEffectView(effect: UIGlassEffect())
+    let closeButton = UIButton(configuration: .glass())
+    /// Covers the top of the map so a drag there closes the view instead of panning the map
+    let dragStrip = UIView()
     var placesMap: PlacesMapViewController!
     var peopleSearch: PeopleSearchViewController!
     var placesOverlay: UIHostingController<PlacesOverlayView>!
 
-    /// Selecting the tab focuses the field on its own. Turning down that first request keeps
-    /// the keyboard down, so the map shows first and a tap on the field starts typing.
-    var skipsNextEditing = false
     /// The field's text is cleared as search closes, which shouldn't clear the results
     var isDismissingSearch = false
 
@@ -41,22 +41,29 @@ class AddViewController: UIViewController {
         super.viewDidLoad()
         configViewController()
         configSearchController()
+        configDragStrip()
         configModeControl()
+        configCloseButton()
         configPlacesOverlay()
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        skipsNextEditing = true
-        // The map fills the screen, so the bar only shows on screens pushed from here
-        navigationController?.setNavigationBarHidden(true, animated: animated)
+        // The map fills the screen, and the toolbar holds only the search field
+        navigationController?.setNavigationBarHidden(true, animated: false)
+        navigationController?.setToolbarHidden(false, animated: false)
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        navigationController?.setNavigationBarHidden(false, animated: animated)
-        // Leaving the tab mid-edit doesn't always end editing, so the panel would stay tall
+        // Closing mid-edit doesn't always end editing, so the panel would stay tall
         model.isEditing = false
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        // Closing drops anything typed but not searched, so the field matches the pins again
+        model.query = model.submittedQuery ?? ""
     }
 
     override func viewDidLayoutSubviews() {
@@ -116,6 +123,66 @@ class AddViewController: UIViewController {
         searchController.obscuresBackgroundDuringPresentation = false
         searchController.searchBar.autocorrectionType = .no
         navigationItem.searchController = searchController
+        navigationItem.preferredSearchBarPlacement = .integrated
+        // On iPhone, the search field goes in the bottom toolbar
+        toolbarItems = [navigationItem.searchBarPlacementBarButtonItem]
+    }
+
+    func configDragStrip() {
+        dragStrip.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(dragStrip)
+
+        NSLayoutConstraint.activate([
+            dragStrip.topAnchor.constraint(equalTo: view.topAnchor),
+            dragStrip.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            dragStrip.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            // Down to just below the Places / People switch
+            dragStrip.bottomAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.topAnchor,
+                constant: 56
+            ),
+        ])
+    }
+
+    /// A glass X in the top right corner, level with the Places / People switch
+    func configCloseButton() {
+        closeButton.configuration?.image = UIImage(systemName: "xmark")
+        closeButton.accessibilityLabel = "Close"
+        closeButton.addAction(UIAction { [weak self] _ in self?.close() }, for: .primaryActionTriggered)
+        closeButton.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(closeButton)
+
+        NSLayoutConstraint.activate([
+            closeButton.centerYAnchor.constraint(equalTo: modeBackground.centerYAnchor),
+            closeButton.trailingAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.trailingAnchor,
+                constant: -16
+            ),
+            closeButton.widthAnchor.constraint(equalToConstant: 44),
+            closeButton.heightAnchor.constraint(equalToConstant: 44),
+        ])
+    }
+
+    func close(completion: (() -> Void)? = nil) {
+        searchController.searchBar.searchTextField.resignFirstResponder()
+        navigationController?.dismiss(animated: true, completion: completion)
+    }
+
+    /// A drag down closes the view only from the top strip, or from People's list when it's
+    /// scrolled to the top. Drags on the map pan the map.
+    func allowsDragToDismiss(at location: CGPoint) -> Bool {
+        if location.y <= dragStrip.frame.maxY { return true }
+        return model.mode == .people && peopleSearch.isScrolledToTop
+    }
+
+    /// Closes this view, then opens something in the tab underneath, so Back returns there
+    func openInCurrentTab(_ open: @escaping (UIViewController) -> Void) {
+        let tabs = navigationController?.presentingViewController as? UITabBarController
+        close {
+            guard let navigation = tabs?.selectedViewController as? UINavigationController,
+                  let top = navigation.topViewController else { return }
+            open(top)
+        }
     }
 
     /// A glass Places / People switch floating at the top center
@@ -165,7 +232,8 @@ class AddViewController: UIViewController {
             model: model,
             onOpen: { [weak self] in
                 guard let self else { return }
-                showPlace($0.place, context: context)
+                let place = $0.place
+                openInCurrentTab { [context] in $0.showPlace(place, context: context) }
             },
             onRank: { [weak self] in
                 guard let self else { return }
@@ -235,14 +303,6 @@ extension AddViewController: UISearchControllerDelegate {
 }
 
 extension AddViewController: UISearchBarDelegate {
-
-    func searchBarShouldBeginEditing(_ searchBar: UISearchBar) -> Bool {
-        if skipsNextEditing {
-            skipsNextEditing = false
-            return false
-        }
-        return true
-    }
 
     func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
         model.isEditing = true

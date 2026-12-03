@@ -8,7 +8,7 @@
 import SwiftUI
 import UIKit
 
-class TabBarController: UITabBarController {
+class TabBarController: UITabBarController, UITabBarControllerDelegate {
 
     enum TabID {
         static let home = "home"
@@ -20,6 +20,11 @@ class TabBarController: UITabBarController {
     // One set of stores, so a change made in one tab shows up in the others
     let context: AppContext
     var profileTab: UITab?
+    var addTab: UISearchTab?
+    /// The Add view, kept between visits so it reopens with the same mode, map, and results
+    lazy var addNavigation = makeAddNavigation()
+    /// Stands in for the + button when the zoom transition can't find it
+    let addAnchor = UIView()
 
     init(context: AppContext = AppContext()) {
         self.context = context
@@ -32,6 +37,9 @@ class TabBarController: UITabBarController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        delegate = self
+        addAnchor.isUserInteractionEnabled = false
+        view.addSubview(addAnchor)
 
         let currentUser = context.userStore.currentUser
         let profileTab = makeTab(
@@ -40,6 +48,8 @@ class TabBarController: UITabBarController {
             identifier: TabID.profile
         ) { [context] in ProfileViewController(user: currentUser, context: context) }
         self.profileTab = profileTab
+        let addTab = makeAddTab()
+        self.addTab = addTab
 
         tabs = [
             makeTab(title: "Home", imageName: "house", identifier: TabID.home) { [context] in
@@ -49,16 +59,17 @@ class TabBarController: UITabBarController {
                 [context] in ListsViewController(user: currentUser, context: context)
             },
             profileTab,
-            makeAddTab(),
+            addTab,
         ]
     }
 
     override func updateProperties() {
         super.updateProperties()
-        // Reading `currentUser` here redraws the avatar when you edit your name.
-        // TODO: Once profiles have photos, show the photo and fall back to `person.crop.circle`
-        // when there's none, instead of the initials.
-        profileTab?.image = avatarImage(for: context.userStore.currentUser)
+        // Reading `currentUser` here redraws the tab when you change your photo
+        let user = context.userStore.currentUser
+        profileTab?.image = user.photo == nil
+            ? UIImage(systemName: "person.crop.circle")
+            : avatarImage(for: user)
     }
 
     /// A tab with an icon only. The title is the VoiceOver label, since a `UITab` title would
@@ -76,16 +87,54 @@ class TabBarController: UITabBarController {
         return tab
     }
 
-    /// The + set apart at the trailing end. As a search-role tab, selecting it turns the tab bar
-    /// into the system search field that `AddViewController` provides.
+    /// The + set apart at the trailing end. It's a search-role tab only for that placement:
+    /// selecting it is intercepted to present the Add view, so its own view never shows. Turning
+    /// off `automaticallyActivatesSearch` would move it into the regular tab group.
     func makeAddTab() -> UISearchTab {
-        let tab = UISearchTab { [context] _ in
-            UINavigationController(rootViewController: AddViewController(context: context))
-        }
+        let tab = UISearchTab { _ in UIViewController() }
         tab.title = "Add"
         tab.image = UIImage(systemName: "plus")
         tab.automaticallyActivatesSearch = true
         return tab
+    }
+
+    /// The Add view in its own navigation controller, zooming out of the + and back into it.
+    /// A drag dismisses it only where `AddViewController` allows, so the map can still pan.
+    func makeAddNavigation() -> UINavigationController {
+        let add = AddViewController(context: context)
+        let navigation = UINavigationController(rootViewController: add)
+        let options = UIViewController.Transition.ZoomOptions()
+        options.interactiveDismissShouldBegin = { [weak add] interaction in
+            interaction.willBegin && (add?.allowsDragToDismiss(at: interaction.location) ?? true)
+        }
+        navigation.preferredTransition = .zoom(options: options) { [weak self] _ in
+            self?.addButtonView()
+        }
+        return navigation
+    }
+
+    func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+        guard tab === addTab else { return true }
+        showAdd()
+        return false
+    }
+
+    /// The tab bar's + button, found by its label, or an anchor over where it sits
+    func addButtonView() -> UIView {
+        func find(in view: UIView) -> UIView? {
+            if view.accessibilityLabel == "Add", view.bounds.width > 20 { return view }
+            return view.subviews.lazy.compactMap(find).first
+        }
+        if let button = find(in: tabBar) { return button }
+
+        let side: CGFloat = 56
+        addAnchor.frame = CGRect(
+            x: view.bounds.maxX - view.safeAreaInsets.right - 16 - side,
+            y: tabBar.frame.midY - side / 2,
+            width: side,
+            height: side
+        )
+        return addAnchor
     }
 
     /// Switches to My Lists in the given mode
@@ -96,7 +145,13 @@ class TabBarController: UITabBarController {
         selectedTab = tab
     }
 
-    /// Your initials avatar, drawn as-is so the tab bar doesn't tint it
+    /// Opens the Add view, to find a place to rank
+    func showAdd() {
+        guard presentedViewController == nil else { return }
+        present(addNavigation, animated: true)
+    }
+
+    /// Your photo, drawn as-is so the tab bar doesn't tint it
     func avatarImage(for user: User) -> UIImage? {
         let renderer = ImageRenderer(content: AvatarView(user: user, diameter: 28))
         renderer.scale = traitCollection.displayScale

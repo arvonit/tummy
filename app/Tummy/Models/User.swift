@@ -14,6 +14,8 @@ nonisolated struct User: Identifiable, Hashable {
     let memberSince: Date
     /// Only approved followers see a private account's places and activity
     var isPrivate = false
+    /// A square JPEG, or nil to show initials
+    var photo: Data?
 
     /// "Maya Chen" → "MC"
     var initials: String {
@@ -39,4 +41,11 @@ nonisolated struct Follow: Hashable {
     var status: FollowStatus
     let createdAt: Date
     var acceptedAt: Date?
+}
+
+/// Hides two people from each other everywhere. The blocked person isn't told.
+nonisolated struct Block: Hashable {
+    let blockerID: User.ID
+    let blockedID: User.ID
+    let createdAt: Date
 }

@@ -111,10 +111,20 @@ class PeopleSearchViewController: UIViewController, UICollectionViewDelegate {
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
-    /// Opening someone from search puts them in Recent
+    /// True when the list is at its top, so a drag down can close the Add view instead
+    var isScrolledToTop: Bool {
+        guard isViewLoaded, !collectionView.isHidden else { return true }
+        return collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top + 1
+    }
+
+    /// Opening someone from search puts them in Recent, and their profile opens in the tab under
+    /// the Add view
     func open(_ user: User) {
         context.recentSearchStore.addPerson(user.id)
-        showProfile(of: user, context: context)
+        let context = context
+        (parent as? AddViewController)?.openInCurrentTab {
+            $0.showProfile(of: user, context: context)
+        }
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {

@@ -8,7 +8,8 @@
 import SwiftUI
 
 /// The top of a Profile: avatar, handle, counts, Follow or Edit Profile, and the Been and Want
-/// to Try rows. A private account you don't follow shows a lock message instead of the rows.
+/// to Try rows. A private account you don't follow, or a blocked one, shows a message instead of
+/// the rows.
 struct ProfileHeaderView: View {
 
     /// What tapping each part of the header does. A nil action makes that part inert.
@@ -80,16 +81,38 @@ struct ProfileHeaderView: View {
         .frame(maxWidth: .infinity)
     }
 
+    @ViewBuilder
     private var lockedMessage: some View {
+        if context.userStore.blockedByMe.contains(user.id) {
+            message(
+                "You blocked @\(user.handle)",
+                detail: "They can't see your places, and you won't see theirs.",
+                systemImage: "hand.raised.circle"
+            )
+        } else if context.isBlocked(user.id) {
+            message("No places to show", detail: nil, systemImage: "circle.slash")
+        } else {
+            message(
+                "This account is private",
+                detail: "Follow \(user.name) to see their places.",
+                systemImage: "lock.circle"
+            )
+        }
+    }
+
+    private func message(_ title: String, detail: String?, systemImage: String) -> some View {
         VStack(spacing: 8) {
-            Image(systemName: "lock.circle")
+            Image(systemName: systemImage)
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
-            Text("This account is private")
+            Text(title)
                 .font(.headline)
-            Text("Follow \(user.name) to see their places.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            if let detail {
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
         }
         .padding(.vertical, 24)
     }

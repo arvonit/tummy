@@ -67,9 +67,10 @@ This copies Beli's behavior: a **forced choice** with no tie button, plus a Skip
    insertion index is known. That takes about ⌈log₂(n + 1)⌉ questions (6 for a 50-place bucket).
 4. Insert at that index, then recompute scores for the whole bucket.
 
-Revisiting a ranked place preselects its category and bucket. If neither changes and the user
-leaves **Re-rank** off, Rank only adds a visit. Otherwise the place is taken out of its list,
-compared again, and reinserted, keeping its ranking ID so earlier visits stay attached.
+Each place has one ranking. Ranking a place again reads **Re-rank**: the sheet preselects its
+category and bucket and prefills its notes, dishes, and photos, and the comparisons always run.
+The place is taken out of its list, compared again, and reinserted, keeping its ranking ID and
+first-ranked date. Changing only notes, dishes, or photos is **Edit**, which never moves it.
 
 The comparison has an **Undo** that steps back one answer. The last answer saves right away, so
 it can't be undone.
@@ -82,6 +83,10 @@ being compared with, as if they tied.
 Each ranking stores `(user_id, restaurant_id, category, bucket, position)`, where `position`
 is a dense integer order within that user's category and bucket. An insert shifts the positions
 after it. That costs O(n) row updates, which is fine at personal-list scale.
+
+A Beli import skips the comparisons. Beli's score picks the bucket (6.8 and up is Liked it, 3.4
+and up is It was fine), and within a bucket a higher Beli score gets a higher position, with ties
+in file order. Scores then come from `ScoreCurve` like any other ranking.
 
 The `score` is derived. Whether a denormalized score column gets stored for feed queries is a
 backend decision and is deferred.

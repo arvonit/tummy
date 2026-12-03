@@ -14,7 +14,7 @@ struct PeopleSuggestionsView: View {
     let onOpenUser: (User) -> Void
 
     private var recents: RecentSearchStore { context.recentSearchStore }
-    private var recentPeople: [User] { recents.people.compactMap(context.userStore.user) }
+    private var recentPeople: [User] { context.unblocked(recents.people) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

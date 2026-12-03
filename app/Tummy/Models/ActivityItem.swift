@@ -55,13 +55,12 @@ nonisolated struct ActivityItem: Identifiable, Hashable {
     }
 
     /// Pending follow requests to `me`, and everything else about `me`, both newest first.
-    /// Places only count from people in `visible`, and only when they ranked a place after you
-    /// ranked or bookmarked it.
+    /// Places only count from people in `visible`, and only when they first ranked a place after
+    /// you ranked or bookmarked it. Re-ranks and imports never count.
     static func items(
         for me: User.ID,
         follows: [Follow],
         rankings: [Ranking],
-        visits: [Visit],
         bookmarks: [Bookmark],
         users: [User],
         visible: Set<User.ID>
@@ -95,11 +94,6 @@ nonisolated struct ActivityItem: Identifiable, Hashable {
         }
 
         let scored = ScoreCurve.scored(rankings)
-        let firstVisitDates = Dictionary(
-            visits.filter { Visit.firstVisitIDs(visits).contains($0.id) }
-                .map { ($0.rankingID, $0.date) },
-            uniquingKeysWith: min
-        )
         let myRankings = Dictionary(
             scored.filter { $0.ranking.userID == me }.map { ($0.restaurant.mapItemID, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -111,12 +105,12 @@ nonisolated struct ActivityItem: Identifiable, Hashable {
 
         for theirs in scored {
             let userID = theirs.ranking.userID
-            guard userID != me, visible.contains(userID), let user = usersByID[userID],
-                  let rankedOn = firstVisitDates[theirs.id] else { continue }
+            guard userID != me, visible.contains(userID), theirs.ranking.importedAt == nil,
+                  let user = usersByID[userID] else { continue }
             let placeID = theirs.restaurant.mapItemID
+            let rankedOn = theirs.ranking.rankedAt
 
-            if let yours = myRankings[placeID], let yoursOn = firstVisitDates[yours.id],
-               rankedOn > yoursOn {
+            if let yours = myRankings[placeID], rankedOn > yours.ranking.rankedAt {
                 activity.append(ActivityItem(
                     user: user, kind: .rankedYourPlace(theirs: theirs, yours: yours), date: rankedOn
                 ))

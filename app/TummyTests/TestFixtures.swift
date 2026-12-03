@@ -37,25 +37,27 @@ nonisolated enum TestFixtures {
         _ mapItemID: String,
         by user: User,
         bucket: Bucket = .like,
-        position: Int = 0
+        position: Int = 0,
+        daysAgo days: Int = 1,
+        updatedDaysAgo: Int? = nil,
+        importedDaysAgo: Int? = nil
     ) -> Ranking {
-        Ranking(
+        let rankedAt = daysAgo(days)
+        return Ranking(
             id: UUID(),
             userID: user.id,
             restaurant: makeRestaurant(mapItemID),
             category: .restaurant,
             bucket: bucket,
-            position: position
+            position: position,
+            rankedAt: rankedAt,
+            updatedAt: updatedDaysAgo.map(daysAgo) ?? rankedAt,
+            importedAt: importedDaysAgo.map(daysAgo)
         )
     }
 
     static func daysAgo(_ days: Int) -> Date {
         Calendar.current.date(byAdding: .day, value: -days, to: .now)!
-    }
-
-    static func makeVisit(_ ranking: Ranking, daysAgo days: Int) -> Visit {
-        let date = daysAgo(days)
-        return Visit(id: UUID(), rankingID: ranking.id, date: date, createdAt: date)
     }
 
     static func makeBookmark(_ mapItemID: String, by user: User, daysAgo days: Int) -> Bookmark {

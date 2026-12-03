@@ -7,8 +7,8 @@
 
 import SwiftUI
 
-/// Follow, Follow Back, Requested (tap to cancel), or Following (tap to unfollow). Hidden for
-/// yourself.
+/// Follow, Follow Back, Requested (tap to cancel), Following (tap to unfollow), or Unblock for
+/// someone you blocked. Hidden for yourself and for people who blocked you.
 struct FollowButton: View {
     let user: User
     let context: AppContext
@@ -19,12 +19,15 @@ struct FollowButton: View {
     private var status: FollowStatus? {
         userStore.followStatus(from: context.currentUserID, to: user.id)
     }
+    private var youBlocked: Bool {
+        userStore.blockedByMe.contains(user.id)
+    }
     private var followsYou: Bool {
         userStore.followStatus(from: user.id, to: context.currentUserID) == .accepted
     }
 
     var body: some View {
-        if user.id != context.currentUserID {
+        if user.id != context.currentUserID && (youBlocked || !context.isBlocked(user.id)) {
             button
                 .font(.subheadline.bold())
                 .controlSize(.small)
@@ -44,6 +47,16 @@ struct FollowButton: View {
 
     @ViewBuilder
     private var button: some View {
+        if youBlocked {
+            Button("Unblock") { update(userStore.unblock) }
+                .buttonStyle(.bordered)
+        } else {
+            followButton
+        }
+    }
+
+    @ViewBuilder
+    private var followButton: some View {
         switch status {
         case .accepted:
             Button("Following") { isConfirmingUnfollow = true }
