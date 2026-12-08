@@ -1,4 +1,4 @@
--- Generated from app/Tummy/SampleData by tmp/seed/generate.py. Don't edit by hand.
+-- Generated from app/Tummy/SampleData by supabase/scripts/generate-seed.py. Don't edit by hand.
 -- Every sample user signs in locally as <handle>@example.test with password tummy-local-password.
 
 -- The signup trigger creates each profile, which is then filled in

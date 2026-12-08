@@ -51,7 +51,8 @@ supabase/scripts/smoke.sh
 - `01_score_vectors.test.sql` is generated from the score vectors the Swift tests use. After
   changing `app/TummyTests/Fixtures/score_vectors.json`, run
   `deno run --allow-read --allow-write supabase/scripts/score-vector-test.ts`.
-- The seed is generated from `app/Tummy/SampleData` by `tmp/seed/generate.py`.
+- The seed is generated from `app/Tummy/SampleData`. After changing the sample data, run
+  `python3 supabase/scripts/generate-seed.py`.
 
 ## RPC reference
 
