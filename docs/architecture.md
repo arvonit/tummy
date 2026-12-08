@@ -9,8 +9,9 @@ tummy/
 │   ├── Tummy/
 │   └── TummyTests/
 ├── docs/                 Design docs and build plans
-├── supabase/             Migrations, seed data, edge functions (later)
-└── services/             Our own backend services (later; e.g., the API)
+├── supabase/             Migrations, seed data, Edge Functions, pgTAP tests, and scripts
+├── scripts/              check.sh runs every backend check, and deploy.sh deploys
+└── services/             Our own backend services (phase 2; e.g., the API)
 ```
 
 There's only one client, so it lives in `app/` rather than `apps/ios/`. The models and score
@@ -117,47 +118,81 @@ candidate because its tables mirror the Postgres schema.
 
 - **Auth**: Supabase Auth with Sign in with Apple.
 - **Database**: Postgres, with Row Level Security enforcing private-account visibility.
-- **Photos**: Cloudflare R2, not Supabase Storage, because R2 has no egress fees and the Feed is
-  mostly photos. Postgres keeps only each photo's R2 key.
+- **Photos**: Supabase Storage, in two private buckets, for now (decision 40). Postgres keeps only
+  each photo's ID, and the file path comes from it.
   - The app downscales each photo on device (about 1080 px, JPEG quality 0.7) and also makes a
     ~300 px thumbnail. The Feed and Place screen show thumbnails, and the full photo loads only
     when tapped.
-  - Uploads and reads go through short-lived presigned URLs from a Supabase Edge Function. It
-    checks the user's Supabase JWT and, for reads, the same visibility rule as RLS, so private
-    and blocked accounts' photos stay hidden. The bucket itself is private.
-  - Keys look like `rankings/<ranking_id>/<photo_id>.jpg` (plus `-thumb.jpg`) and
-    `avatars/<user_id>.jpg`, so removing a ranking or deleting an account can delete by prefix.
+  - The app uploads with the Storage SDK and reads through signed URLs that last an hour, signed
+    in batches. Storage policies reuse the ranking and profile visibility rules, so private and
+    blocked accounts' photos stay hidden.
+  - Paths look like `<ranking_id>/<photo_id>.jpg` (plus `-thumb.jpg`) in `ranking-photos`, and
+    `<user_id>.jpg` in `avatars`, so removing a ranking or deleting an account can delete by
+    folder.
+  - Uploads stop at 800 MB in total and at 30 photos per person per day, before the Free plan's
+    1 GB, which would restrict the whole project. Files are JPEGs up to 1 MB.
   - The app caches images on device so scrolling doesn't download them again.
-- Multi-step logic (inserting a ranking and shifting positions) runs in SQL functions called over
-  RPC, so the invariants live on the server.
+  - If the app grows to hundreds of users, photos move to Cloudflare R2, which has no egress
+    fees. The paths and the purge queue's `bucket/path` keys are kept so that move stays small.
+- **Writes**: every mutation is an RPC (a SQL function called through PostgREST) that acts as
+  `auth.uid()`. Clients have no insert, update, or delete grants on any table. `rank` takes a
+  per-user advisory lock, validates the position, and shifts the list, so concurrent calls can't
+  break the dense positions.
+- **Reads**: tables are readable under RLS, and every policy goes through one
+  `can_see(viewer, owner)` that mirrors `AppContext.canSee`. Deleted and blocked accounts are
+  invisible. `feed_page`, `inbox_page`, and `place_scores` return pages with live scores.
+- **Scores**: `score_curve` is an `IMMUTABLE` SQL port of `ScoreCurve`, checked against the same
+  vectors as the Swift tests. Scores are never stored.
+- **The Feed** is a SQL query at read time. It unions rankings, bookmarks, and one import summary
+  per person, for you and the people you follow, and pages by keyset on `(sort_at, id)`. Nothing is
+  fanned out, which is fine at friends scale. Stored timelines can come later behind the same RPC.
+- **The activity inbox** is rows in `inbox_items`, written by triggers in the same transaction as
+  the ranking, bookmark, or follow. Pending requests are read live. Pushes will hang off these rows.
+- **Photo cleanup**: deleting a ranking, photo, or account queues a job in `private.purge_jobs`.
+  Every 5 minutes `pg_cron` calls the `purge` Edge Function through pg_net, with its URL and secret
+  in Vault. It deletes the files through the Storage API, then for an account the auth user, which
+  cascades every row.
+  Failures retry with backoff. A deleted account is hidden as soon as `delete_account` returns.
+- **Edge Functions**: only `purge`, which works the queue. A daily cron job also queues photo
+  files that were uploaded but never attached.
+- **Deploys**: there's no CI/CD. `scripts/check.sh` runs every check locally, and
+  `scripts/deploy.sh` deploys to the Supabase project from your Mac when you choose, asking first.
+- **Locally**: `supabase start` runs the stack, including Storage, in Docker.
+  `supabase/README.md` has the commands.
 
 **Phase 2, own the API:** a service in `services/api` sits in front of Postgres. The app switches
-store implementations. Supabase can stay as the hosted Postgres and Auth provider, and photos stay
-on R2.
+store implementations. Supabase can stay as the hosted Postgres and Auth provider, and photos move
+to R2.
 
-## Data model (draft)
+## Data model
+
+As built in `supabase/migrations/`:
 
 ```
-profiles      id (= auth uid), username unique, display_name, avatar_r2_key null, is_private,
-              activity_seen_at, created_at
-blocks        blocker_id, blocked_id, created_at
-              PK (blocker_id, blocked_id)
-reports       id uuid, reporter_id, ranking_id null, reported_user_id null,
-              reason ('spam' | 'inappropriate_photos' | 'harassment' | 'other'), created_at
-follows       follower_id, followee_id, status ('pending' | 'accepted'), created_at,
-              accepted_at null (set only when a request is approved)
-              PK (follower_id, followee_id)
-restaurants   id uuid, apple_place_id unique null, name, address, latitude, longitude,
-              cuisine, neighborhood, created_at
-rankings      id uuid, user_id, restaurant_id,
-              category ('restaurant' | 'bar' | 'bakery' | 'cafe' | 'dessert'),
-              bucket ('like' | 'fine' | 'dislike'), position int, notes text, dishes text[],
-              ranked_at, updated_at, imported_at null
-              UNIQUE (user_id, restaurant_id), UNIQUE (user_id, category, bucket, position)
-ranking_photos id uuid, ranking_id, r2_key, thumb_r2_key, sort_order, width, height
-bookmarks     id uuid, user_id, restaurant_id, category, created_at
-              UNIQUE (user_id, restaurant_id)
+profiles        id (= auth uid), name, handle (unique ignoring case), is_private,
+                avatar_updated_at null, activity_seen_at, created_at, deleted_at null
+follows         follower_id, followee_id, status ('pending' | 'accepted'), created_at,
+                accepted_at null (set only when a request is approved)
+                PK (follower_id, followee_id)
+blocks          blocker_id, blocked_id, created_at
+                PK (blocker_id, blocked_id)
+restaurants     id uuid, apple_place_id unique, name, cuisine null, neighborhood, latitude,
+                longitude, created_at
+rankings        id uuid, user_id, restaurant_id, category, bucket, position int, notes, dishes[],
+                ranked_at, updated_at, imported_at null
+                UNIQUE (user_id, restaurant_id)
+                UNIQUE (user_id, category, bucket, position), checked at commit
+ranking_photos  id uuid, ranking_id, sort_order, width, height, created_at
+bookmarks       id uuid, user_id, restaurant_id, category, created_at
+                UNIQUE (user_id, restaurant_id)
+reports         id uuid, reporter_id, ranking_id null, reported_user_id null, reason, created_at
+                exactly one target
+inbox_items     id uuid, recipient_id, actor_id, kind, ranking_id null, bookmark_id null,
+                created_at; rows cascade with their ranking or bookmark
+device_tokens   token, user_id, created_at, updated_at
+private.purge_jobs  id, kind, keys[], prefixes[], user_id null, attempts, run_after,
+                leased_until, last_error
 ```
 
-Feed items are rankings (by `updated_at`) and bookmarks from accounts the viewer follows, which
-RLS filters through `follows`, `is_private`, and `blocks`.
+Storage paths are derived rather than stored: `<ranking_id>/<photo_id>.jpg` (plus `-thumb.jpg`)
+in the `ranking-photos` bucket, and `<user_id>.jpg` in `avatars`.

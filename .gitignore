@@ -3,3 +3,6 @@ xcuserdata/
 DerivedData/
 build/
 tmp/
+
+# Terraform for a future move to Cloudflare R2, kept locally and out of git for now
+infra/

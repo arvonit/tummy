@@ -1,0 +1,94 @@
+-- Shared pgTAP helpers. Each test file includes this with \ir right after begin, so everything
+-- here, including clearing the seed data, is rolled back with the file.
+delete from auth.users;
+delete from public.restaurants;
+create schema tests;
+grant usage on schema tests to authenticated, anon;
+
+create function tests.make_user(new_handle text, make_private boolean default false) returns uuid
+language plpgsql as $$
+declare
+  new_id uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, email) values (new_id, new_handle || '@example.test');
+  update public.profiles set handle = new_handle, is_private = make_private where id = new_id;
+  return new_id;
+end;
+$$;
+
+-- Acts as a signed-in user until tests.act_as_admin() or the end of the transaction
+create function tests.act_as(user_id uuid) returns void
+language sql as $$
+  select set_config(
+    'request.jwt.claims',
+    json_build_object('sub', user_id, 'role', 'authenticated')::text,
+    true
+  );
+  select set_config('role', 'authenticated', true);
+$$;
+
+create function tests.act_as_admin() returns void
+language sql as $$
+  select set_config('request.jwt.claims', '', true);
+  select set_config('role', 'postgres', true);
+$$;
+
+create function tests.rank(
+  place text,
+  at_position integer default 0,
+  list public.bucket default 'like'
+) returns uuid
+language sql as $$
+  select (public.rank(place, place, null, '', 40.7, -74, 'restaurant', list, at_position)).id
+$$;
+
+-- Ranks as someone, then goes back to the admin role
+create function tests.rank_as(
+  user_id uuid,
+  place text,
+  at_position integer default 0,
+  list public.bucket default 'like'
+) returns uuid
+language plpgsql as $$
+declare
+  result uuid;
+begin
+  perform tests.act_as(user_id);
+  result := tests.rank(place, at_position, list);
+  perform tests.act_as_admin();
+  return result;
+end;
+$$;
+
+create temporary table ids (name text primary key, id uuid);
+grant select on ids to authenticated, anon;
+
+-- The ID saved under name in ids
+create function tests.id(name text) returns uuid
+language sql stable as $$ select id from ids where ids.name = id.name $$;
+
+-- Makes a user and saves their ID under name
+create function tests.add_user(name text, make_private boolean default false) returns uuid
+language sql as $$
+  insert into ids values (add_user.name, tests.make_user('h_' || add_user.name, make_private))
+  returning id
+$$;
+
+grant execute on all functions in schema tests to authenticated, anon;
+
+-- A user's ranking of a place
+create function tests.ranking_of(user_id uuid, place text) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select k.id from public.rankings k join public.restaurants r on r.id = k.restaurant_id
+  where r.apple_place_id = place and k.user_id = ranking_of.user_id
+$$;
+
+-- Signs up a user the way Supabase Auth does, leaving the profile as the trigger made it
+create function tests.make_user_raw() returns uuid
+language sql as $$
+  insert into auth.users (id, email)
+  values (gen_random_uuid(), gen_random_uuid() || '@example.test')
+  returning id
+$$;
+
+grant execute on all functions in schema tests to authenticated, anon;

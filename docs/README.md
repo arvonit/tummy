@@ -35,7 +35,11 @@ debugged in isolation before any backend exists.
 6. **MVP polish** — [plans/06-mvp-polish.md](plans/06-mvp-polish.md). One ranking per place
    (visits are gone; re-rank to change it), report and block, profile photos, the Beli CSV
    import, and App Store assets (placeholder icon, launch screen, and privacy manifest).
-7. Supabase backend (auth, Postgres, and push notifications) with photos on Cloudflare R2
-   replaces the sample repositories
+7. **Supabase backend** — [plans/07-backend.md](plans/07-backend.md). Postgres with RLS, an RPC
+   for every store method, the Feed as a SQL query, a trigger-written inbox, photos in Supabase
+   Storage with upload limits, a purge queue, and local check and deploy scripts. No app changes
+   yet.
+8. **The iOS switch** — plan 08. The app's stores move onto the RPCs, with Sign in with Apple,
+   photo uploads, device registration, and push notifications.
 
-Steps 1–7 make the MVP, which ships to friends through TestFlight.
+Steps 1–8 make the MVP, which ships to friends through TestFlight.

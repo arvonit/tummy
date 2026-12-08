@@ -77,6 +77,8 @@ The bell on the Feed opens an inbox with a dot for anything new since you last l
 - A friend ranked a place you've ranked (after you did), or a place on your Want to Try list
 - A friend bookmarked a place you've ranked
 
+Place activity only counts people you follow, not every public account.
+
 Likes and comments will join it later.
 
 ## Bookmarks (Want to Try)

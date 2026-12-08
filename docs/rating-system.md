@@ -88,5 +88,7 @@ A Beli import skips the comparisons. Beli's score picks the bucket (6.8 and up i
 and up is It was fine), and within a bucket a higher Beli score gets a higher position, with ties
 in file order. Scores then come from `ScoreCurve` like any other ranking.
 
-The `score` is derived. Whether a denormalized score column gets stored for feed queries is a
-backend decision and is deferred.
+The `score` is derived and never stored. The backend computes it in SQL with `score_curve`, a
+port of `ScoreCurve` that's checked against the same test vectors
+(`app/TummyTests/Fixtures/score_vectors.json`). A bucket's size counts every ranking in it, even
+ones the viewer can't see, so everyone sees the same score for a ranking.

@@ -5,7 +5,11 @@ iOS social app for ranking restaurants with bell-curve scores. Monorepo:
 - `app/` — iOS app (Xcode project, Swift 6, default MainActor isolation)
 - `docs/` — design docs. Read `docs/README.md` first. App-wide decisions are in
   `docs/decisions.md`; build plans live in `docs/plans/`.
-- `supabase/`, `services/` — backend (not built yet)
+- `supabase/` — Supabase backend: migrations, seed, Storage, the purge function, tests, and
+  scripts.
+  See `supabase/README.md`.
+- `scripts/` — `check.sh` runs every backend check, and `deploy.sh` deploys. There's no CI/CD.
+- `services/` — our own backend services (phase 2, not built yet)
 
 ## Conventions
 
@@ -31,3 +35,8 @@ iOS social app for ranking restaurants with bell-curve scores. Monorepo:
 - Build and test: `xcodebuild test -project app/Tummy.xcodeproj -scheme Tummy -destination
   'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath tmp/DerivedData`
 - Keep code simple and succinct, and explain any newer Swift concept used when summarizing work.
+- Backend (needs Docker): `scripts/check.sh` runs every check. For just pgTAP, `supabase start`,
+  then `supabase db reset && supabase test db`. Deploy only when the user asks, with
+  `scripts/deploy.sh`.
+- Migrations are expand-only once deployed: change behavior with a new migration, never by
+  editing a deployed one.
