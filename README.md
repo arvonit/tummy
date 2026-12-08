@@ -2,9 +2,9 @@
 
 Tummy is an iOS social media app for ranking restaurants, bars, bakeries, cafes, and dessert spots
 with friends. You rank places by answering a few "Which did you like more?" comparisons and each
-score comes from its rank on a bell curve, so most places land around 7.5–8.5 and a 10 is genuinely
+score comes from its rank on a bell curve, so most places land around 7.5-8.5 and a 10 is genuinely
 rare. Unlike Beli, which spreads scores evenly, a high score means something, and Tummy is a native
-Swift app, so lists, maps, and transitions stay smooth.
+Swift app, so searching for and ranking restaurants is quick and smooth.
 
 <p align="center">
   <img src="docs/screenshots/feed.png" width="24%" alt="The Feed">
